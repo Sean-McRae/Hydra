@@ -513,6 +513,86 @@ def stream_anthropic_to_openai(lines: Iterable[bytes], wfile: Any, model: str) -
     return usage
 
 
+def _usage_from_openai_chat(usage: Any) -> Dict[str, int]:
+    if not isinstance(usage, dict):
+        return {"input_tokens": 0, "output_tokens": 0, "cached_tokens": 0}
+    input_tokens = int(usage.get("prompt_tokens") or usage.get("input_tokens") or 0)
+    output_tokens = int(usage.get("completion_tokens") or usage.get("output_tokens") or 0)
+    cached = 0
+    details = usage.get("prompt_tokens_details") or usage.get("input_tokens_details")
+    if isinstance(details, dict):
+        cached = int(details.get("cached_tokens") or 0)
+    return {"input_tokens": input_tokens, "output_tokens": output_tokens, "cached_tokens": cached}
+
+
+def openai_chat_to_responses_response(
+    payload: Dict[str, Any],
+    model: str,
+    extra_items: Optional[List[Dict[str, Any]]] = None,
+    usage_override: Optional[Dict[str, int]] = None,
+) -> Dict[str, Any]:
+    """Convert an OpenAI Chat Completions response into a Responses object."""
+    response_id = f"resp_{uuid.uuid4().hex[:24]}"
+    output: List[Dict[str, Any]] = []
+    for item in extra_items or []:
+        if isinstance(item, dict):
+            output.append(item)
+    choices = payload.get("choices") or []
+    choice = choices[0] if choices and isinstance(choices[0], dict) else {}
+    message = choice.get("message") if isinstance(choice.get("message"), dict) else {}
+    tool_items: List[Dict[str, Any]] = []
+    reasoning = message.get("reasoning_content") or message.get("reasoning")
+    if isinstance(reasoning, str) and reasoning:
+        output.append(
+            {
+                "id": f"rs_{uuid.uuid4().hex[:24]}",
+                "type": "reasoning",
+                "status": "completed",
+                "summary": [{"type": "summary_text", "text": reasoning}],
+            }
+        )
+    content = message.get("content")
+    text = ""
+    if isinstance(content, str):
+        text = content
+    elif isinstance(content, list):
+        text = "\n".join(
+            str(part.get("text") or "")
+            for part in content
+            if isinstance(part, dict) and part.get("type") in ("text", "output_text")
+        )
+    for call in message.get("tool_calls") or []:
+        if not isinstance(call, dict):
+            continue
+        fn = call.get("function") or {}
+        args = fn.get("arguments")
+        if not isinstance(args, str):
+            args = json.dumps(args or {}, ensure_ascii=False)
+        tool_items.append(
+            {
+                "id": f"fc_{uuid.uuid4().hex[:24]}",
+                "type": "function_call",
+                "status": "completed",
+                "arguments": args,
+                "call_id": str(call.get("id") or f"call_{uuid.uuid4().hex[:20]}"),
+                "name": str(fn.get("name") or "tool"),
+            }
+        )
+    if text or not tool_items:
+        output.append(
+            {
+                "id": f"msg_{uuid.uuid4().hex[:24]}",
+                "type": "message",
+                "status": "completed",
+                "role": "assistant",
+                "content": [{"type": "output_text", "text": text, "annotations": []}],
+            }
+        )
+    output.extend(tool_items)
+    usage = usage_override if usage_override is not None else _usage_from_openai_chat(payload.get("usage"))
+    return _responses_base(str(payload.get("model") or model), response_id, "completed", output, usage)
+
+
 def _responses_usage(usage: Dict[str, int]) -> Dict[str, Any]:
     total = usage.get("input_tokens", 0) + usage.get("output_tokens", 0)
     result: Dict[str, Any] = {

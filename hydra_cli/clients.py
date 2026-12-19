@@ -32,6 +32,7 @@ from .config import (
 CLIENTS: Dict[str, Dict[str, str]] = {
     "claude": {"label": "Claude Code", "binary": "claude", "help": "Anthropic-native coding agent"},
     "codex": {"label": "Codex CLI", "binary": "codex", "help": "OpenAI coding agent (Responses API)"},
+    "agy": {"label": "Agy CLI", "binary": "agy", "help": "Google Antigravity CLI"},
     "pi": {"label": "Pi", "binary": "pi", "help": "Pi coding agent (pi.dev)"},
     "omp": {"label": "Oh My Pi", "binary": "omp", "help": "Oh My Pi agent"},
     "opencode": {"label": "OpenCode", "binary": "opencode", "help": "Open-source coding agent"},
@@ -636,13 +637,101 @@ def plan_codex(
         cmd.extend(["-c", f"model_auto_compact_token_limit={max(1024, int(ctx * 0.8))}"])
     if opts.bypass:
         cmd.append("--dangerously-bypass-approvals-and-sandbox")
+    if "--search" not in opts.passthrough:
+        cmd.append("--search")
     cmd.extend(opts.passthrough)
     notes = [f"OpenAI Responses endpoint: {openai_base(p)}"]
     if ctx:
         notes.append(f"context window: {ctx}" + (f", max output: {out}" if out else ""))
-    if wire == "responses":
-        notes.append("Codex uses the Responses API; the endpoint must expose /v1/responses.")
     return Plan("codex", cmd, env, provider_id, p, model, notes)
+
+
+def plan_agy(
+    p: Dict[str, Any],
+    provider_id: str,
+    opts: LaunchOptions,
+    model: str,
+    small: str,
+    write: bool,
+) -> Plan:
+    """Configure Google Antigravity CLI (agy) to use Hydra's Gemini endpoint."""
+    if not has_openai(p) and not has_anthropic(p):
+        raise HydraError(f"Provider '{provider_id}' has no usable API endpoint for agy.")
+    cfg_path = Path.home() / ".gemini" / "antigravity-cli" / "settings.json"
+    key = resolve_key(p) or "local"
+    gateway_url = str(p.get("_gateway_url") or "http://127.0.0.1:8787").rstrip("/")
+    rows = _catalog_rows(p, model, small)
+    if not any(row["id"] == model for row in rows):
+        rows.insert(0, {"id": model, "context": _int_or_none(p.get("context_window")), "max_output": _int_or_none(p.get("max_output"))})
+    notes: List[str] = []
+    if write:
+        data: Dict[str, Any] = {}
+        if cfg_path.exists():
+            try:
+                loaded = json.loads(cfg_path.read_text(encoding="utf-8") or "{}")
+                if not isinstance(loaded, dict):
+                    raise ValueError("not an object")
+                data = loaded
+            except Exception as exc:
+                raise HydraError(
+                    f"Cannot safely edit {cfg_path}: {exc}. Move or fix the file, then try again."
+                ) from exc
+            _backup_once(cfg_path)
+        data["modelProvider"] = "gemini"
+        data["model"] = model
+        config = data.get("customModelsConfig")
+        if not isinstance(config, dict):
+            config = {}
+            data["customModelsConfig"] = config
+        custom = config.get("customModels")
+        if not isinstance(custom, dict):
+            custom = {}
+            config["customModels"] = custom
+        # Replace only Hydra-managed entries; keep unrelated custom models.
+        custom = {k: v for k, v in custom.items() if not str(k).startswith("hydra:")}
+        for row in rows:
+            model_id = str(row["id"])
+            entry: Dict[str, Any] = {
+                "modelName": f"gemini-api://{model_id}",
+                "label": model_id,
+                "apiProvider": "API_PROVIDER_GOOGLE_GEMINI",
+                "toolFormatterType": "TOOL_FORMATTER_TYPE_NONE",
+                "modelFeatures": {
+                    "supportsImages": True,
+                    "supportsPdf": False,
+                    "supportsVideo": False,
+                    "supportsAudio": False,
+                    "supportsToolCalls": True,
+                    "supportsThinking": True,
+                    "zeroShotCapable": True,
+                },
+            }
+            context = row.get("context") or _int_or_none(p.get("context_window"))
+            max_output = row.get("max_output") or _int_or_none(p.get("max_output"))
+            if context:
+                entry["maxTokens"] = int(context)
+            if max_output:
+                entry["maxOutputTokens"] = int(max_output)
+            custom[f"hydra:{model_id}"] = entry
+        config["customModels"] = custom
+        _json_write(cfg_path, data, mode=0o600)
+        notes.append(f"wrote Hydra models to {cfg_path}")
+    else:
+        notes.append(f"would write Hydra models to {cfg_path}")
+    env = _base_env()
+    env.update(_common_env(p, provider_id, model, small))
+    env["HYDRA_PROVIDER_KEY"] = key
+    env["GEMINI_API_KEY"] = key
+    env["GOOGLE_GEMINI_BASE_URL"] = gateway_url
+    env["GEMINI_MODEL"] = model
+    cmd = ["agy"]
+    if "--model" not in opts.passthrough:
+        cmd.extend(["--model", model])
+    if opts.bypass and "--dangerously-skip-permissions" not in opts.passthrough:
+        cmd.append("--dangerously-skip-permissions")
+    cmd.extend(opts.passthrough)
+    notes.append(f"GEMINI_API_KEY + GOOGLE_GEMINI_BASE_URL={gateway_url}")
+    return Plan("agy", cmd, env, provider_id, p, model, notes, writes_config=True, cwd=opts.project or None)
 
 
 def plan_aider(
@@ -851,6 +940,8 @@ def launch_client(client: str, cfg: Dict[str, Any], opts: LaunchOptions) -> int:
             plan = plan_opencode(gp, pid, opts, model, small, write)
         elif client == "codex":
             plan = plan_codex(gp, pid, opts, model, small, write)
+        elif client == "agy":
+            plan = plan_agy(gp, pid, opts, model, small, write)
         elif client == "aider":
             plan = plan_aider(gp, pid, opts, model, small, write)
         elif client == "goose":
@@ -933,6 +1024,9 @@ def format_env(env: Dict[str, str], keys: Optional[List[str]] = None) -> str:
         "OPENAI_MODEL",
         "GOOSE_PROVIDER",
         "GOOSE_MODEL",
+        "GEMINI_API_KEY",
+        "GOOGLE_GEMINI_BASE_URL",
+        "GEMINI_MODEL",
     ]
     lines = []
     for key in interesting:

@@ -43,12 +43,21 @@ from .config import (
     openai_base,
     resolve_key,
 )
+from . import web_search as websearch
 from .usage import UsageTracker
+from .gemini import (
+    OpenAISSEToGeminiSink,
+    emit_gemini_as_stream,
+    gemini_to_openai_request,
+    openai_to_gemini_response,
+    stream_openai_to_gemini,
+)
 from .translate import (
     _emit_openai_chunk,
     anthropic_to_openai_response as anthropic_payload_to_openai,
     anthropic_to_responses_response,
     emit_responses_as_stream,
+    openai_chat_to_responses_response,
     openai_to_anthropic_request as openai_body_to_anthropic,
     responses_to_openai_chat,
     stream_anthropic_to_openai,
@@ -1152,6 +1161,128 @@ def _hydra_headers(
     }
 
 
+def _anthropic_server_web_tool(body: Dict[str, Any], prefix: str = "web_search") -> Optional[Dict[str, Any]]:
+    """Return an Anthropic server tool entry such as web_search_20250305."""
+    for tool in body.get("tools") or []:
+        if isinstance(tool, dict) and str(tool.get("type") or "").startswith(prefix):
+            return tool
+    return None
+
+
+def _has_responses_web_search(body: Dict[str, Any]) -> bool:
+    for tool in body.get("tools") or []:
+        if not isinstance(tool, dict):
+            continue
+        ttype = str(tool.get("type") or "")
+        if ttype == "web_search" or ttype.startswith("web_search_"):
+            return True
+    return False
+
+
+def _content_text(content: Any) -> str:
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        parts = []
+        for block in content:
+            if isinstance(block, str):
+                parts.append(block)
+            elif isinstance(block, dict) and block.get("type") in ("text", "input_text", "output_text"):
+                parts.append(str(block.get("text") or ""))
+            elif isinstance(block, dict) and "text" in block:
+                parts.append(str(block.get("text") or ""))
+        return "\n".join(p for p in parts if p)
+    return str(content or "")
+
+
+def _extract_web_search_query(body: Dict[str, Any]) -> str:
+    text = ""
+    for message in reversed(body.get("messages") or []):
+        if not isinstance(message, dict) or message.get("role") != "user":
+            continue
+        candidate = _content_text(message.get("content")).strip()
+        if candidate:
+            text = candidate
+            break
+    if not text:
+        return ""
+    lowered = text.lower()
+    for marker in (
+        "perform a web search for the query:",
+        "perform a web search for:",
+        "web search query:",
+        "search query:",
+    ):
+        index = lowered.find(marker)
+        if index >= 0:
+            text = text[index + len(marker):].strip()
+            break
+    if text.startswith("Search the web for "):
+        text = text[len("Search the web for "):].strip()
+    return text.strip()
+
+
+def _anthropic_server_web_tool(body: Dict[str, Any], prefix: str = "web_search") -> Optional[Dict[str, Any]]:
+    """Return an Anthropic server tool entry such as web_search_20250305."""
+    for tool in body.get("tools") or []:
+        if isinstance(tool, dict) and str(tool.get("type") or "").startswith(prefix):
+            return tool
+    return None
+
+
+def _has_responses_web_search(body: Dict[str, Any]) -> bool:
+    for tool in body.get("tools") or []:
+        if not isinstance(tool, dict):
+            continue
+        ttype = str(tool.get("type") or "")
+        if ttype == "web_search" or ttype.startswith("web_search_"):
+            return True
+    return False
+
+
+def _content_text(content: Any) -> str:
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        parts = []
+        for block in content:
+            if isinstance(block, str):
+                parts.append(block)
+            elif isinstance(block, dict) and block.get("type") in ("text", "input_text", "output_text"):
+                parts.append(str(block.get("text") or ""))
+            elif isinstance(block, dict) and "text" in block:
+                parts.append(str(block.get("text") or ""))
+        return "\n".join(p for p in parts if p)
+    return str(content or "")
+
+
+def _extract_web_search_query(body: Dict[str, Any]) -> str:
+    text = ""
+    for message in reversed(body.get("messages") or []):
+        if not isinstance(message, dict) or message.get("role") != "user":
+            continue
+        candidate = _content_text(message.get("content")).strip()
+        if candidate:
+            text = candidate
+            break
+    if not text:
+        return ""
+    lowered = text.lower()
+    for marker in (
+        "perform a web search for the query:",
+        "perform a web search for:",
+        "web search query:",
+        "search query:",
+    ):
+        index = lowered.find(marker)
+        if index >= 0:
+            text = text[index + len(marker):].strip()
+            break
+    if text.startswith("Search the web for "):
+        text = text[len("Search the web for "):].strip()
+    return text.strip()
+
+
 def _make_handler(bridge: BridgeServer) -> type:
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
@@ -1298,15 +1429,62 @@ def _make_handler(bridge: BridgeServer) -> type:
                         return
                 self._send_error(404, f"Unknown model: {wanted}", "not_found_error")
                 return
+            if path in ("/v1beta/models", "/v1beta/models/"):
+                rows = []
+                for entry in bridge.catalog:
+                    ctx, out = limits_for(bridge.provider, entry["id"], bridge.catalog)
+                    rows.append(
+                        {
+                            "name": f"models/{entry['id']}",
+                            "displayName": entry["id"],
+                            "inputTokenLimit": ctx,
+                            "outputTokenLimit": out,
+                            "supportedGenerationMethods": ["generateContent", "streamGenerateContent", "countTokens"],
+                        }
+                    )
+                self._send_json(200, {"models": rows})
+                return
+            if path.startswith("/v1beta/models/"):
+                wanted = urllib.parse.unquote(path[len("/v1beta/models/"):])
+                if ":" not in wanted:
+                    for entry in bridge.catalog:
+                        if entry["id"] == wanted:
+                            ctx, out = limits_for(bridge.provider, entry["id"], bridge.catalog)
+                            self._send_json(200, {"name": f"models/{entry['id']}", "displayName": entry["id"], "inputTokenLimit": ctx, "outputTokenLimit": out})
+                            return
+                self._send_error(404, f"Unknown model: {wanted}", "not_found_error")
+                return
             self._send_error(404, f"Unknown path: {path}", "not_found_error")
 
         # ---- POST routes -----------------------------------------------------
         def do_POST(self) -> None:  # noqa: N802
-            path = self.path.split("?", 1)[0].rstrip("/")
+            raw_path = self.path.split("?", 1)[0]
+            path = raw_path.rstrip("/")
+            query = urllib.parse.urlsplit(self.path).query
             try:
                 body = self._read_json()
             except ValueError as exc:
-                self._send_error(400, str(exc), "invalid_request_error")
+                self._send_openai_error(400, str(exc), "invalid_request_error")
+                return
+
+            gemini = None
+            for prefix in ("/v1beta/models/", "/v1/models/"):
+                if path.startswith(prefix):
+                    rest = path[len(prefix):]
+                    if ":" in rest:
+                        model_part, method = rest.rsplit(":", 1)
+                        if method in ("generateContent", "streamGenerateContent", "countTokens"):
+                            gemini = (urllib.parse.unquote(model_part), method)
+                    break
+            if gemini is not None:
+                gemini_model, method = gemini
+                if method == "countTokens":
+                    converted = gemini_to_openai_request(body)
+                    tokens = _estimate_openai_tokens(converted.get("messages") or [], converted.get("tools"))
+                    self._send_json(200, {"totalTokens": tokens})
+                    return
+                stream_mode = method == "streamGenerateContent" or "alt=sse" in query
+                self._handle_gemini(body, gemini_model, stream_mode)
                 return
 
             if path == "/v1/messages/count_tokens":
@@ -1366,6 +1544,493 @@ def _make_handler(bridge: BridgeServer) -> type:
                             continue
                     return None, current, {"code": int(exc.code or 502), "raw": raw, "content_type": content_type}
 
+        def _send_gemini_error(self, status: int, message: str) -> None:
+            code = int(status or 502)
+            text = "INVALID_ARGUMENT" if code == 400 else ("NOT_FOUND" if code == 404 else "UNAVAILABLE")
+            self._send_json(code, {"error": {"code": code, "message": message, "status": text}})
+
+        # ---- Gemini API compatibility (agy / Antigravity CLI) ----------------
+        def _handle_gemini(self, body: Dict[str, Any], requested: str, stream_mode: bool) -> None:
+            try:
+                model, ctx, out_limit = self._resolved(requested)
+            except HydraError as exc:
+                bridge.tracker.record_error(requested or "unknown", requested_model=requested)
+                self._send_gemini_error(400, str(exc))
+                return
+            chat = gemini_to_openai_request(body)
+            chat["model"] = model
+            messages = chat.get("messages") or []
+            tools = chat.get("tools")
+            prompt_est = _estimate_openai_tokens(messages, tools)
+            raw_max = chat.get("max_tokens") if isinstance(chat.get("max_tokens"), int) and chat.get("max_tokens") > 0 else out_limit
+            base_out = int(raw_max)
+            budget = ctx - max(1, min(base_out, out_limit)) - 64
+            compacted = False
+            if prompt_est > max(1, budget):
+                target = max(256, int(max(1, budget) * 0.85))
+                comp = compact_openai_conversation(bridge.provider, model, messages, target, bridge.timeout, (ctx, out_limit))
+                if comp is None:
+                    bridge.tracker.record_error(model, requested_model=requested)
+                    self._send_gemini_error(400, f"Prompt is larger than model '{model}' context window ({ctx:,} tokens) and automatic compaction failed. Start a new session.")
+                    return
+                chat["messages"] = comp
+                messages = comp
+                compacted = True
+                prompt_est = _estimate_openai_tokens(messages, tools)
+            desired_out = _fit_output_tokens(ctx, prompt_est, base_out, out_limit)
+            if desired_out <= 0:
+                bridge.tracker.record_error(model, requested_model=requested)
+                self._send_gemini_error(400, _context_full_message(model, ctx, prompt_est, compacted))
+                return
+            chat["max_tokens"] = desired_out
+            chat["stream"] = bool(stream_mode)
+            hydra = _hydra_headers(bridge.provider_id, requested, model, ctx, desired_out, compacted)
+            protocol = "openai" if has_openai(bridge.provider) else "anthropic"
+            if protocol == "openai":
+                work = chat
+                url = openai_base(bridge.provider) + "/chat/completions"
+                extra: Dict[str, str] = {}
+            else:
+                work = openai_body_to_anthropic(chat, bridge.provider)
+                work["model"] = model
+                work["max_tokens"] = desired_out
+                work["stream"] = bool(stream_mode)
+                url = anthropic_base(bridge.provider) + "/v1/messages"
+                extra = {}
+            try:
+                upstream, work, upstream_err = self._open_upstream(url, work, protocol, bool(stream_mode), extra)
+            except Exception as exc:
+                bridge.tracker.record_error(model, requested_model=requested)
+                self._send_gemini_error(502, f"Cannot reach upstream {url}: {exc}")
+                return
+            if upstream_err is not None:
+                bridge.tracker.record_error(model, requested_model=requested)
+                self._send_gemini_error(upstream_err["code"], _error_message_from_bytes(upstream_err["raw"], upstream_err["code"]))
+                return
+            try:
+                content_type = (upstream.headers.get("Content-Type") or "").lower()
+                if not stream_mode:
+                    raw = upstream.read()
+                    try:
+                        payload = json.loads(raw.decode("utf-8", "replace"))
+                    except Exception:
+                        payload = None
+                    if not isinstance(payload, dict) or payload.get("error") or payload.get("type") == "error":
+                        bridge.tracker.record_error(model, requested_model=requested)
+                        self._send_gemini_error(502, _error_message_from_bytes(raw, 502))
+                        return
+                    if protocol == "openai":
+                        usage = _openai_usage(payload.get("usage"))
+                        gemini_payload = openai_to_gemini_response(payload, model)
+                    else:
+                        usage = _anthropic_usage(payload.get("usage"))
+                        gemini_payload = openai_to_gemini_response(anthropic_payload_to_openai(payload, model), model)
+                    bridge.tracker.record(
+                        model,
+                        input_tokens=usage["input"] or prompt_est,
+                        output_tokens=usage["output"],
+                        cached_tokens=usage["cached"],
+                        compaction=compacted,
+                        context_tokens=usage["input"] or prompt_est,
+                        context_limit=ctx,
+                        max_output=desired_out,
+                        requested_model=requested,
+                    )
+                    self._send_json(200, gemini_payload, hydra)
+                    return
+
+                self._start_sse(hydra, "text/event-stream; charset=utf-8")
+                if protocol == "openai":
+                    if "text/event-stream" in content_type:
+                        stream_usage = stream_openai_to_gemini(upstream, self.wfile, model)
+                        usage_in = stream_usage.get("input_tokens") or prompt_est
+                        usage_out = stream_usage.get("output_tokens") or 0
+                        cached = stream_usage.get("cached_tokens") or 0
+                    else:
+                        raw = upstream.read()
+                        try:
+                            payload = json.loads(raw.decode("utf-8", "replace"))
+                        except Exception:
+                            payload = None
+                        if not isinstance(payload, dict) or payload.get("error"):
+                            bridge.tracker.record_error(model, requested_model=requested)
+                            emit_gemini_as_stream(self.wfile, {"error": {"code": 502, "message": _error_message_from_bytes(raw, 502), "status": "UNAVAILABLE"}})
+                            self.close_connection = True
+                            return
+                        parsed = _openai_usage(payload.get("usage"))
+                        usage_in = parsed["input"] or prompt_est
+                        usage_out = parsed["output"]
+                        cached = parsed["cached"]
+                        emit_gemini_as_stream(self.wfile, openai_to_gemini_response(payload, model))
+                else:
+                    if "text/event-stream" in content_type:
+                        sink = OpenAISSEToGeminiSink(self.wfile, model)
+                        anth_usage = stream_anthropic_to_openai(upstream, sink, model)
+                        gem_usage = sink.finish()
+                        usage_in = anth_usage.get("input_tokens") or gem_usage.get("input_tokens") or prompt_est
+                        usage_out = anth_usage.get("output_tokens") or gem_usage.get("output_tokens") or 0
+                        cached = anth_usage.get("cached_tokens") or gem_usage.get("cached_tokens") or 0
+                    else:
+                        raw = upstream.read()
+                        try:
+                            payload = json.loads(raw.decode("utf-8", "replace"))
+                        except Exception:
+                            payload = None
+                        if not isinstance(payload, dict) or payload.get("type") == "error" or payload.get("error"):
+                            bridge.tracker.record_error(model, requested_model=requested)
+                            emit_gemini_as_stream(self.wfile, {"error": {"code": 502, "message": _error_message_from_bytes(raw, 502), "status": "UNAVAILABLE"}})
+                            self.close_connection = True
+                            return
+                        parsed = _anthropic_usage(payload.get("usage"))
+                        usage_in = parsed["input"] or prompt_est
+                        usage_out = parsed["output"]
+                        cached = parsed["cached"]
+                        emit_gemini_as_stream(self.wfile, openai_to_gemini_response(anthropic_payload_to_openai(payload, model), model))
+                bridge.tracker.record(
+                    model,
+                    input_tokens=usage_in,
+                    output_tokens=usage_out,
+                    cached_tokens=cached,
+                    compaction=compacted,
+                    context_tokens=usage_in,
+                    context_limit=ctx,
+                    max_output=desired_out,
+                    requested_model=requested,
+                )
+                self.close_connection = True
+            except (BrokenPipeError, ConnectionResetError):
+                self.close_connection = True
+            except Exception as exc:
+                try:
+                    if not self.wfile.closed:
+                        emit_gemini_as_stream(self.wfile, {"error": {"code": 502, "message": str(exc), "status": "UNAVAILABLE"}})
+                except Exception:
+                    pass
+                self.close_connection = True
+            finally:
+                try:
+                    upstream.close()
+                except Exception:
+                    pass
+
+        def _chat_upstream_json(self, work: Dict[str, Any], model: str) -> Tuple[Optional[Dict[str, Any]], str]:
+            """Run one non-streaming chat call against either upstream protocol."""
+            protocol = "openai" if has_openai(bridge.provider) else "anthropic"
+            if protocol == "openai":
+                url = openai_base(bridge.provider) + "/chat/completions"
+                body = work
+            else:
+                body = openai_body_to_anthropic(work, bridge.provider)
+                body["model"] = model
+                body["max_tokens"] = work.get("max_tokens") or 1024
+                body["stream"] = False
+                url = anthropic_base(bridge.provider) + "/v1/messages"
+            try:
+                upstream, body, upstream_err = self._open_upstream(url, body, protocol, False)
+            except Exception as exc:
+                return None, f"Cannot reach upstream {url}: {exc}"
+            if upstream_err is not None:
+                return None, _error_message_from_bytes(upstream_err["raw"], upstream_err["code"])
+            try:
+                raw = upstream.read()
+                try:
+                    payload = json.loads(raw.decode("utf-8", "replace"))
+                except Exception:
+                    return None, "Upstream returned a non-JSON response"
+                if not isinstance(payload, dict):
+                    return None, "Upstream returned an unexpected response"
+                if payload.get("error") or payload.get("type") == "error":
+                    return None, _error_message_from_bytes(raw, 502)
+                if protocol == "anthropic":
+                    return anthropic_payload_to_openai(payload, model), ""
+                return payload, ""
+            except Exception as exc:
+                return None, str(exc)
+            finally:
+                try:
+                    upstream.close()
+                except Exception:
+                    pass
+
+        # ---- Anthropic server-side web_search (Claude Code WebSearch) ---------
+        def _handle_anthropic_web_search(
+            self,
+            body: Dict[str, Any],
+            model: str,
+            requested: str,
+            ctx: int,
+            out_limit: int,
+            tool: Dict[str, Any],
+        ) -> None:
+            query = _extract_web_search_query(body)
+            allowed = tool.get("allowed_domains") if isinstance(tool.get("allowed_domains"), list) else None
+            blocked = tool.get("blocked_domains") if isinstance(tool.get("blocked_domains"), list) else None
+            results = websearch.run_search(query, allowed, blocked) if query else []
+            summary = websearch.format_results_text(query, results, max_chars=5000)
+            result_items = [
+                {
+                    "type": "web_search_result",
+                    "title": str(item.get("title") or item.get("url") or "Result"),
+                    "url": str(item.get("url") or ""),
+                    "encrypted_content": str(item.get("snippet") or ""),
+                }
+                for item in results
+            ]
+            tool_id = f"srvtoolu_{uuid.uuid4().hex[:20]}"
+            message_id = f"msg_{uuid.uuid4().hex[:24]}"
+            input_tokens = estimate_tokens(body)
+            output_tokens = max(1, (len(summary) + 3) // 4)
+            usage = {
+                "input_tokens": input_tokens,
+                "output_tokens": output_tokens,
+                "cache_creation_input_tokens": 0,
+                "cache_read_input_tokens": 0,
+                "server_tool_use": {"web_search_requests": 1},
+            }
+            blocks = [
+                {"type": "server_tool_use", "id": tool_id, "name": "web_search", "input": {"query": query}},
+                {"type": "web_search_tool_result", "tool_use_id": tool_id, "content": result_items},
+                {"type": "text", "text": summary},
+            ]
+            hydra = _hydra_headers(bridge.provider_id, requested, model, ctx, min(out_limit, max(1, output_tokens)), False)
+            bridge.tracker.record(
+                model,
+                input_tokens=input_tokens,
+                output_tokens=output_tokens,
+                cached_tokens=0,
+                compaction=False,
+                context_tokens=input_tokens,
+                context_limit=ctx,
+                max_output=min(out_limit, max(1, output_tokens)),
+                requested_model=requested,
+            )
+            if not body.get("stream"):
+                self._send_json(
+                    200,
+                    {
+                        "id": message_id,
+                        "type": "message",
+                        "role": "assistant",
+                        "model": model,
+                        "content": blocks,
+                        "stop_reason": "end_turn",
+                        "stop_sequence": None,
+                        "usage": usage,
+                    },
+                    hydra,
+                )
+                return
+            try:
+                self._start_sse(hydra)
+                _sse(
+                    self.wfile,
+                    "message_start",
+                    {
+                        "type": "message_start",
+                        "message": {
+                            "id": message_id,
+                            "type": "message",
+                            "role": "assistant",
+                            "model": model,
+                            "content": [],
+                            "stop_reason": None,
+                            "stop_sequence": None,
+                            "usage": {"input_tokens": input_tokens, "output_tokens": 0, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 0},
+                        },
+                    },
+                )
+                _sse(self.wfile, "content_block_start", {"type": "content_block_start", "index": 0, "content_block": {"type": "server_tool_use", "id": tool_id, "name": "web_search", "input": {}}})
+                _sse(self.wfile, "content_block_delta", {"type": "content_block_delta", "index": 0, "delta": {"type": "input_json_delta", "partial_json": json.dumps({"query": query}, ensure_ascii=False)}})
+                _sse(self.wfile, "content_block_stop", {"type": "content_block_stop", "index": 0})
+                _sse(self.wfile, "content_block_start", {"type": "content_block_start", "index": 1, "content_block": {"type": "web_search_tool_result", "tool_use_id": tool_id, "content": result_items}})
+                _sse(self.wfile, "content_block_stop", {"type": "content_block_stop", "index": 1})
+                _sse(self.wfile, "content_block_start", {"type": "content_block_start", "index": 2, "content_block": {"type": "text", "text": ""}})
+                _sse(self.wfile, "content_block_delta", {"type": "content_block_delta", "index": 2, "delta": {"type": "text_delta", "text": summary}})
+                _sse(self.wfile, "content_block_stop", {"type": "content_block_stop", "index": 2})
+                _sse(self.wfile, "message_delta", {"type": "message_delta", "delta": {"stop_reason": "end_turn", "stop_sequence": None}, "usage": {"output_tokens": output_tokens, "server_tool_use": {"web_search_requests": 1}}})
+                _sse(self.wfile, "message_stop", {"type": "message_stop"})
+                self.close_connection = True
+            except (BrokenPipeError, ConnectionResetError):
+                self.close_connection = True
+
+        # ---- OpenAI Responses with built-in web_search (Codex --search) -------
+        def _handle_responses_with_web_search(self, body: Dict[str, Any]) -> None:
+            requested = str(body.get("model") or "")
+            try:
+                model, ctx, out_limit = self._resolved(requested)
+            except HydraError as exc:
+                self._model_not_found(exc, requested, anthropic=False)
+                return
+            chat = responses_to_openai_chat(body)
+            chat["model"] = model
+            messages = chat.setdefault("messages", [])
+            if not isinstance(messages, list):
+                messages = []
+                chat["messages"] = messages
+            tools = chat.setdefault("tools", [])
+            if not isinstance(tools, list):
+                tools = []
+                chat["tools"] = tools
+            existing_names = set()
+            for tool in tools:
+                if isinstance(tool, dict):
+                    fn = tool.get("function") if isinstance(tool.get("function"), dict) else {}
+                    if fn.get("name"):
+                        existing_names.add(str(fn["name"]))
+            search_name = "web_search" if "web_search" not in existing_names else "hydra_web_search"
+            tools.append(
+                {
+                    "type": "function",
+                    "function": {
+                        "name": search_name,
+                        "description": "Search the live web for current information. Returns result titles, URLs, and snippets.",
+                        "parameters": {
+                            "type": "object",
+                            "properties": {
+                                "query": {"type": "string", "description": "The search query."},
+                                "allowed_domains": {"type": "array", "items": {"type": "string"}},
+                                "blocked_domains": {"type": "array", "items": {"type": "string"}},
+                            },
+                            "required": ["query"],
+                        },
+                    },
+                }
+            )
+            note = f"You can search the live web with the {search_name} tool. Use it for current information, then answer with sources."
+            if messages and isinstance(messages[0], dict) and messages[0].get("role") == "system" and isinstance(messages[0].get("content"), str):
+                messages[0]["content"] = messages[0]["content"] + "\n\n" + note
+            else:
+                messages.insert(0, {"role": "system", "content": note})
+            raw_max = body.get("max_output_tokens") if isinstance(body.get("max_output_tokens"), int) and body.get("max_output_tokens") > 0 else (body.get("max_tokens") if isinstance(body.get("max_tokens"), int) and body.get("max_tokens") > 0 else out_limit)
+            base_out = int(raw_max)
+            budget = ctx - max(1, min(base_out, out_limit)) - 64
+            compacted = False
+            prompt_est = _estimate_openai_tokens(messages, tools)
+            if prompt_est > max(1, budget):
+                target = max(256, int(max(1, budget) * 0.85))
+                comp = compact_openai_conversation(bridge.provider, model, messages, target, bridge.timeout, (ctx, out_limit))
+                if comp is None:
+                    bridge.tracker.record_error(model, requested_model=requested)
+                    self._send_openai_error(400, f"Prompt is larger than model '{model}' context window ({ctx:,} tokens) and automatic compaction failed. Start a new session.", "invalid_request_error")
+                    return
+                messages[:] = comp
+                compacted = True
+                tools = chat["tools"]
+            search_items: List[Dict[str, Any]] = []
+            totals = {"input": 0, "output": 0, "cached": 0}
+            last_payload: Optional[Dict[str, Any]] = None
+            last_results_text = ""
+            final_out = 0
+            rounds = 5
+            for round_index in range(rounds):
+                prompt_est = _estimate_openai_tokens(messages, tools)
+                desired_out = _fit_output_tokens(ctx, prompt_est, base_out, out_limit)
+                if desired_out <= 0:
+                    bridge.tracker.record_error(model, requested_model=requested)
+                    self._send_openai_error(400, _context_full_message(model, ctx, prompt_est, compacted), "invalid_request_error")
+                    return
+                work = copy.deepcopy(chat)
+                work["model"] = model
+                work["messages"] = copy.deepcopy(messages)
+                work["tools"] = copy.deepcopy(tools)
+                work["stream"] = False
+                work["max_tokens"] = desired_out
+                work.pop("max_completion_tokens", None)
+                payload, err = self._chat_upstream_json(work, model)
+                if payload is None:
+                    bridge.tracker.record_error(model, requested_model=requested)
+                    self._send_openai_error(502, err or "Upstream error", "upstream_error")
+                    return
+                parsed_usage = _openai_usage(payload.get("usage"))
+                totals["input"] += parsed_usage["input"]
+                totals["output"] += parsed_usage["output"]
+                totals["cached"] += parsed_usage["cached"]
+                final_out = desired_out
+                last_payload = payload
+                choices = payload.get("choices") or []
+                choice = choices[0] if choices and isinstance(choices[0], dict) else {}
+                message = choice.get("message") if isinstance(choice.get("message"), dict) else {}
+                calls = [c for c in (message.get("tool_calls") or []) if isinstance(c, dict)]
+                search_calls = [c for c in calls if str(((c.get("function") or {}).get("name")) or "") == search_name]
+                other_calls = [c for c in calls if c not in search_calls]
+                if search_calls and not other_calls and round_index < rounds - 1:
+                    assistant_msg: Dict[str, Any] = {"role": "assistant", "content": message.get("content"), "tool_calls": search_calls}
+                    if message.get("reasoning_content"):
+                        assistant_msg["reasoning_content"] = message["reasoning_content"]
+                    messages.append(assistant_msg)
+                    texts: List[str] = []
+                    for call in search_calls:
+                        fn = call.get("function") or {}
+                        raw_args = fn.get("arguments")
+                        try:
+                            args = json.loads(raw_args) if isinstance(raw_args, str) and raw_args else (raw_args if isinstance(raw_args, dict) else {})
+                        except Exception:
+                            args = {}
+                        if not isinstance(args, dict):
+                            args = {}
+                        query = str(args.get("query") or "").strip()
+                        allowed = args.get("allowed_domains") if isinstance(args.get("allowed_domains"), list) else None
+                        blocked = args.get("blocked_domains") if isinstance(args.get("blocked_domains"), list) else None
+                        results = websearch.run_search(query, allowed, blocked) if query else []
+                        text = websearch.format_results_text(query, results, max_chars=4000)
+                        texts.append(text)
+                        search_items.append(
+                            {
+                                "id": f"ws_{uuid.uuid4().hex[:24]}",
+                                "type": "web_search_call",
+                                "status": "completed",
+                                "action": {"type": "search", "query": query},
+                            }
+                        )
+                        messages.append(
+                            {
+                                "role": "tool",
+                                "tool_call_id": str(call.get("id") or f"call_{uuid.uuid4().hex[:20]}"),
+                                "content": text,
+                            }
+                        )
+                    last_results_text = "\n\n".join(texts)
+                    continue
+                if search_calls and not other_calls:
+                    # Final allowed round still asked for a search: return the results directly.
+                    last_payload = {
+                        "model": model,
+                        "choices": [{"message": {"role": "assistant", "content": last_results_text or "No web results were found."}, "finish_reason": "stop"}],
+                        "usage": payload.get("usage"),
+                    }
+                break
+            if last_payload is None:
+                bridge.tracker.record_error(model, requested_model=requested)
+                self._send_openai_error(502, "Upstream returned no response", "upstream_error")
+                return
+            usage_override = {
+                "input_tokens": totals["input"] or prompt_est,
+                "output_tokens": totals["output"],
+                "cached_tokens": totals["cached"],
+            }
+            response = openai_chat_to_responses_response(last_payload, model, extra_items=search_items, usage_override=usage_override)
+            hydra = _hydra_headers(bridge.provider_id, requested, model, ctx, final_out or min(base_out, out_limit), compacted)
+            bridge.tracker.record(
+                model,
+                input_tokens=usage_override["input_tokens"],
+                output_tokens=usage_override["output_tokens"],
+                cached_tokens=usage_override["cached_tokens"],
+                compaction=compacted,
+                context_tokens=usage_override["input_tokens"],
+                context_limit=ctx,
+                max_output=final_out or min(base_out, out_limit),
+                requested_model=requested,
+            )
+            if body.get("stream"):
+                try:
+                    self._start_sse(hydra, "text/event-stream; charset=utf-8")
+                    emit_responses_as_stream(self.wfile, response)
+                    self.close_connection = True
+                except (BrokenPipeError, ConnectionResetError):
+                    self.close_connection = True
+            else:
+                self._send_json(200, response, hydra)
+
         # ---- Anthropic /v1/messages -----------------------------------------
         def _handle_anthropic(self, body: Dict[str, Any]) -> None:
             requested = str(body.get("model") or "")
@@ -1374,6 +2039,10 @@ def _make_handler(bridge: BridgeServer) -> type:
                 model, ctx, out_limit = self._resolved(requested)
             except HydraError as exc:
                 self._model_not_found(exc, requested, anthropic=True)
+                return
+            web_tool = _anthropic_server_web_tool(body)
+            if web_tool is not None:
+                self._handle_anthropic_web_search(body, model, requested, ctx, out_limit, web_tool)
                 return
             if has_anthropic(bridge.provider):
                 self._anthropic_native(body, model, requested, ctx, out_limit)
@@ -1880,6 +2549,9 @@ def _make_handler(bridge: BridgeServer) -> type:
 
         # ---- OpenAI Responses passthrough -----------------------------------
         def _handle_responses(self, body: Dict[str, Any]) -> None:
+            if _has_responses_web_search(body):
+                self._handle_responses_with_web_search(body)
+                return
             if not has_openai(bridge.provider):
                 if has_anthropic(bridge.provider):
                     self._responses_via_anthropic(body)
