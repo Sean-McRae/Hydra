@@ -10,7 +10,8 @@ utilization counters, and working tools — including web search.
 
 ```text
 hydra <agent> [--provider ID] [--model ID] [--small ID] [--bypass]
-              [--project DIR] [--no-isolate] [--dry-run] [-- agent args...]
+              [--project DIR] [--no-isolate] [--no-install] [--dry-run]
+              [-- agent args...]
 ```
 
 - `--provider ID` — use a configured provider other than the active one.
@@ -19,13 +20,33 @@ hydra <agent> [--provider ID] [--model ID] [--small ID] [--bypass]
 - `--bypass` — skip approval prompts, mapped to each agent's own flag.
 - `--project DIR` — project directory for OpenCode (default: current directory).
 - `--no-isolate` — do not isolate Claude Code's settings directory.
+- `--no-install` — do not auto-install a missing agent CLI (also
+  `HYDRA_NO_AUTO_INSTALL=1`). Missing CLIs install per-user, without sudo, on
+  first launch.
 - `--dry-run` — print the command and redacted environment. No config writes,
   no bridge started, no agent launched.
 - Everything after the first unknown argument or after `--` goes to the agent.
   Put Hydra options before the agent's own arguments:
   `hydra claude --bypass -- -p "explain this repo"`.
 
-`hydra launch <agent>` is the same as `hydra <agent>`.
+`hydra launch <agent>` is the same as `hydra <agent>`. Run
+`hydra <command> --help` or `hydra help <command>` for command-specific help.
+
+## Resume after exit
+
+When an interactive agent exits, Hydra prints a runnable resume command to
+stderr. It keeps the same provider and `--bypass` choice, and uses the real
+session id when the CLI saves one. Set `HYDRA_NO_RESUME_HINT=1` to hide it.
+
+| Agent | Resume hint |
+|---|---|
+| Claude Code | `hydra claude [--bypass] --resume <session-id>` (or `--continue`) |
+| Codex CLI | `hydra codex [--bypass] resume <session-id>` (or `resume --last`) |
+| Agy CLI | `hydra agy [--bypass] --conversation <id>` (or `--continue`) |
+| Pi / OMP / OpenCode | `hydra <agent> [--bypass] --continue` |
+| Aider | `hydra aider [--bypass] --restore-chat-history` (same folder) |
+| Goose | `hydra goose [--bypass] session --resume` |
+| Qwen Code | `hydra qwen [--bypass] --resume <session-id>` (or `--continue`) |
 
 ## Claude Code — `hydra claude`
 
@@ -272,7 +293,8 @@ No config file. Hydra uses LiteLLM environment variables pointed at the gateway:
 Both routes work with any provider through the gateway. Keys default to `local`
 for keyless servers.
 
-**Launch:** `aider --model <ref> --no-gitignore` plus arguments.
+**Launch:** `aider --model <ref> --no-gitignore --no-show-model-warnings`
+`--no-check-update` plus arguments.
 **Bypass:** `--yes-always`.
 
 ## Goose — `hydra goose`
@@ -298,7 +320,7 @@ Both routes work with any provider through the gateway.
 by the gateway.
 
 **Launch:** `qwen` plus arguments.
-**Bypass:** `--yolo`.
+**Bypass:** `--yolo` (also sets `QWEN_CODE_SUPPRESS_YOLO_WARNING=1`).
 
 ## Any command — `hydra run` and `hydra shell`
 

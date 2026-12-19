@@ -14,7 +14,8 @@ from typing import Any, Dict, List, Optional
 
 from .config import HydraError
 
-DEFAULT_TIMEOUT_S = 600
+DEFAULT_TIMEOUT_S = 300
+CURL_FLAGS = "--connect-timeout 15 --max-time 120"
 
 
 def data_dir() -> Path:
@@ -87,52 +88,52 @@ def augment_path(env: Dict[str, str], extra: Optional[str] = None) -> Dict[str, 
 INSTALLERS: Dict[str, Dict[str, Any]] = {
     "claude": {
         "label": "Claude Code",
-        "command": "curl -fsSL https://claude.ai/install.sh | bash",
+        "command": f"curl -fsSL {CURL_FLAGS} https://claude.ai/install.sh | bash",
         "npm_package": "@anthropic-ai/claude-code",
         "manual": "curl -fsSL https://claude.ai/install.sh | bash",
     },
     "codex": {
         "label": "Codex CLI",
-        "command": "curl -fsSL https://chatgpt.com/codex/install.sh | sh",
+        "command": f"curl -fsSL {CURL_FLAGS} https://chatgpt.com/codex/install.sh | sh",
         "env": {"CODEX_NON_INTERACTIVE": "1"},
         "npm_package": "@openai/codex",
         "manual": "curl -fsSL https://chatgpt.com/codex/install.sh | sh",
     },
     "agy": {
         "label": "Agy CLI",
-        "command": "curl -fsSL https://antigravity.google/cli/install.sh | bash",
+        "command": f"curl -fsSL {CURL_FLAGS} https://antigravity.google/cli/install.sh | bash",
         "manual": "curl -fsSL https://antigravity.google/cli/install.sh | bash",
     },
     "pi": {
         "label": "Pi",
-        "command": "curl -fsSL https://pi.dev/install.sh | sh",
+        "command": f"curl -fsSL {CURL_FLAGS} https://pi.dev/install.sh | sh",
         "manual": "curl -fsSL https://pi.dev/install.sh | sh",
     },
     "omp": {
         "label": "Oh My Pi",
-        "command": "curl -fsSL https://omp.sh/install | sh",
+        "command": f"curl -fsSL {CURL_FLAGS} https://omp.sh/install | sh",
         "manual": "curl -fsSL https://omp.sh/install | sh",
     },
     "opencode": {
         "label": "OpenCode",
-        "command": "curl -fsSL https://opencode.ai/install | bash",
+        "command": f"curl -fsSL {CURL_FLAGS} https://opencode.ai/install | bash",
         "npm_package": "opencode-ai",
         "manual": "curl -fsSL https://opencode.ai/install | bash",
     },
     "aider": {
         "label": "Aider",
-        "command": "curl -LsSf https://aider.chat/install.sh | sh",
+        "command": f"curl -LsSf {CURL_FLAGS} https://aider.chat/install.sh | sh",
         "manual": "curl -LsSf https://aider.chat/install.sh | sh",
     },
     "goose": {
         "label": "Goose",
-        "command": "curl -fsSL https://github.com/aaif-goose/goose/releases/download/stable/download_cli.sh | bash",
+        "command": f"curl -fsSL {CURL_FLAGS} https://github.com/aaif-goose/goose/releases/download/stable/download_cli.sh | bash",
         "env": {"CONFIGURE": "false"},
         "manual": "curl -fsSL https://github.com/aaif-goose/goose/releases/download/stable/download_cli.sh | bash",
     },
     "qwen": {
         "label": "Qwen Code",
-        "command": "curl -fsSL https://qwen-code-assets.oss-cn-hangzhou.aliyuncs.com/installation/install-qwen-standalone.sh | bash",
+        "command": f"curl -fsSL {CURL_FLAGS} https://qwen-code-assets.oss-cn-hangzhou.aliyuncs.com/installation/install-qwen-standalone.sh | bash",
         "npm_package": "@qwen-code/qwen-code",
         "manual": "curl -fsSL https://qwen-code-assets.oss-cn-hangzhou.aliyuncs.com/installation/install-qwen-standalone.sh | bash",
     },

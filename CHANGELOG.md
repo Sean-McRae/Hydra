@@ -15,12 +15,35 @@ All notable changes to Hydra are recorded here.
 - `hydra use <provider>` now probes the endpoint and auto-detects/saves a model
   when none is set. The home menu also offers to install a CLI when none is
   present.
+- Post-exit resume hints for every agent: Hydra prints a runnable
+  `hydra <agent>` resume command to stderr when an interactive session ends,
+  with the real session id for Claude Code, Codex, Agy, and Qwen Code, and
+  `--continue`/resume syntax for Pi, OMP, OpenCode, Aider, and Goose. Hide with
+  `HYDRA_NO_RESUME_HINT=1`.
+- Command-specific help: `hydra <command> --help` and `hydra help <command>`
+  cover every command instead of only `add` and launch commands.
+- `HYDRA_DEBUG_DIR` dumps incoming gateway request bodies as JSON to help debug
+  agent tool behavior.
+
+### Changed
+
+- Doctor shows missing CLIs as auto-installed on launch and points a missing
+  model at `hydra use <provider>`. Init's "Try it" suggests `hydra claude`
+  when no CLI is installed.
+- Aider launches suppress unknown-model warnings and update checks; Qwen Code
+  suppresses its YOLO-without-sandbox warning when `--bypass` is used.
+- CLI installer downloads use curl connect and maximum time limits so a stalled
+  installer fails quickly and falls back instead of hanging.
 
 ### Fixed
 
 - Launching an agent against an unreachable provider with no saved model no
   longer continues with an empty model. Hydra now stops with a clear error and
   tells you to run `hydra use <provider>` once the server is up.
+- Codex web search now works when the model requests a web search together with
+  another tool call. Hydra runs the search itself, keeps the results for the
+  next turn, and returns only the tool calls Codex can execute. Search-only
+  turns also work live end to end.
 
 ## [0.1.0] — 2026-12-19
 

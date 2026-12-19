@@ -251,7 +251,7 @@ def run_doctor(cfg: Dict[str, Any], provider_id: Optional[str] = None, full: boo
             installed.append(name)
             ui.ok(f"{meta['label']:<12} {meta['binary']}")
         else:
-            print(f"  {ui.dim('–')} {meta['label']:<12} {ui.dim('not installed')}")
+            print(f"  {ui.dim('–')} {meta['label']:<12} {ui.dim('not installed (auto-installs on launch)')}")
     if not installed:
         warnings += 1
         ui.warn("no agent CLI installed yet — run `hydra claude` (or another agent) to install one automatically")
@@ -275,7 +275,8 @@ def run_doctor(cfg: Dict[str, Any], provider_id: Optional[str] = None, full: boo
                 warnings += 1
                 ui.warn(f"configured model '{model}' is not listed by the endpoint")
             if not model and models:
-                ui.warn(f"no model selected — try `hydra add {pid} --model {models[0]['id']}`")
+                warnings += 1
+                ui.warn(f"no model selected — run `hydra use {pid}` to detect and save `{models[0]['id']}`")
         except ProviderError as exc:
             failures += 1
             ui.fail(str(exc))

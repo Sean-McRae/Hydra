@@ -178,7 +178,9 @@ hydra claude --dry-run
 Each launch starts a temporary gateway and prints one clean line such as
 `Hydra · Crucible / crucible · 524,288 context · 32,000 max output`. Inside the
 agent, `/model` lists the live catalog; switching adapts limits, compaction,
-and counters immediately. Check progress anytime:
+and counters immediately. When an interactive session exits, Hydra prints a
+ready-to-run command to resume it, such as
+`hydra claude --bypass --resume <session-id>`. Check progress anytime:
 
 ```bash
 hydra model                 # show active model and every live model's limits

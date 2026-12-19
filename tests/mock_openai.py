@@ -94,14 +94,37 @@ class MockOpenAIServer:
                     wants_tool = True
                 elif search_name and has_tool_result:
                     wants_tool = False
+                messages = body.get("messages") or []
+                system_text = "\n".join(
+                    str(m.get("content") or "")
+                    for m in messages
+                    if isinstance(m, dict) and m.get("role") == "system"
+                )
+                mixed_search = "mixed search" in json.dumps(messages)
+                pending_search = "Web search results from the previous turn" in system_text
                 is_summary = any(
                     isinstance(m, dict)
                     and m.get("role") == "system"
                     and "compact conversation history" in str(m.get("content") or "")
-                    for m in body.get("messages") or []
+                    for m in messages
                 )
                 if not body.get("stream"):
                     if search_name and not has_tool_result:
+                        tool_calls = [
+                            {
+                                "id": "call_search_1",
+                                "type": "function",
+                                "function": {"name": search_name, "arguments": '{"query": "hydra search test"}'},
+                            }
+                        ]
+                        if mixed_search and "echo" in tool_names:
+                            tool_calls.append(
+                                {
+                                    "id": "call_echo_1",
+                                    "type": "function",
+                                    "function": {"name": "echo", "arguments": '{"t": "hi"}'},
+                                }
+                            )
                         payload = {
                             "id": "chatcmpl-search",
                             "object": "chat.completion",
@@ -112,13 +135,7 @@ class MockOpenAIServer:
                                     "message": {
                                         "role": "assistant",
                                         "content": None,
-                                        "tool_calls": [
-                                            {
-                                                "id": "call_search_1",
-                                                "type": "function",
-                                                "function": {"name": search_name, "arguments": '{"query": "hydra search test"}'},
-                                            }
-                                        ],
+                                        "tool_calls": tool_calls,
                                     },
                                     "finish_reason": "tool_calls",
                                 }
@@ -150,7 +167,10 @@ class MockOpenAIServer:
                             "usage": {"prompt_tokens": 12, "completion_tokens": 7, "total_tokens": 19},
                         }
                     else:
-                        text = "Web answer from mock" if search_name and has_tool_result else ("Compacted summary." if is_summary else "Hello from mock")
+                        if mixed_search and pending_search and has_tool_result:
+                            text = "Mixed answer from mock"
+                        else:
+                            text = "Web answer from mock" if search_name and has_tool_result else ("Compacted summary." if is_summary else "Hello from mock")
                         payload = {
                             "id": "chatcmpl-text",
                             "object": "chat.completion",

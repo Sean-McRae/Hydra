@@ -130,7 +130,18 @@ class ClientPlanTests(unittest.TestCase):
 
     def test_aider_and_goose(self):
         aider = plan_aider(self.provider, "mock", LaunchOptions(bypass=True), "mock-model", "mock-model", write=False)
-        self.assertEqual(aider.cmd, ["aider", "--model", "openai/mock-model", "--no-gitignore", "--yes-always"])
+        self.assertEqual(
+            aider.cmd,
+            [
+                "aider",
+                "--model",
+                "openai/mock-model",
+                "--no-gitignore",
+                "--no-show-model-warnings",
+                "--no-check-update",
+                "--yes-always",
+            ],
+        )
         self.assertEqual(aider.env["OPENAI_API_BASE"], "http://127.0.0.1:9999/v1")
         goose = plan_goose(self.provider, "mock", LaunchOptions(bypass=True), "mock-model", "mock-model", write=False)
         self.assertEqual(goose.cmd, ["goose", "session"])
@@ -143,6 +154,7 @@ class ClientPlanTests(unittest.TestCase):
         qwen = plan_qwen(self.provider, "mock", LaunchOptions(bypass=True), "mock-model", "mock-model", write=False)
         self.assertEqual(qwen.cmd, ["qwen", "--yolo"])
         self.assertEqual(qwen.env["OPENAI_MODEL"], "mock-model")
+        self.assertEqual(qwen.env["QWEN_CODE_SUPPRESS_YOLO_WARNING"], "1")
         codex = plan_codex(self.provider, "mock", LaunchOptions(bypass=True), "mock-model", "mock-model", write=False)
         self.assertIn("--dangerously-bypass-approvals-and-sandbox", codex.cmd)
         self.assertEqual(codex.env["HYDRA_PROVIDER_KEY"], "super-secret")

@@ -43,6 +43,101 @@ from .discovery import PRESETS, add_discovered, discover, slugify
 from .health import run_doctor, run_test
 from .usage import read_usage, reset_usage
 
+COMMAND_ALIASES = {
+    "list": "providers",
+    "ls": "providers",
+    "rm": "remove",
+    "serve": "gateway",
+}
+
+COMMAND_HELP: Dict[str, Tuple[str, str, List[str]]] = {
+    "init": (
+        "Usage: hydra init [--yes] [--host HOST] [--provider ID]",
+        "Find local model servers and agent CLIs, then save the best provider.",
+        ["--yes       accept the detected provider without asking", "--host HOST scan one host instead of 127.0.0.1", "--provider ID make an existing provider active"],
+    ),
+    "discover": (
+        "Usage: hydra discover [--host HOST] [--add] [--json] [--all] [--url URL]",
+        "Scan common local LLM ports and show what is reachable.",
+        ["--add       add reachable servers as providers", "--json      print machine-readable JSON", "--all       show non-LLM services too", "--url URL   probe an extra endpoint (repeatable)"],
+    ),
+    "add": (
+        "Usage: hydra add <name> [--url URL] [--model ID] [--protocol openai|anthropic|both]",
+        "Add or update an OpenAI- or Anthropic-compatible provider.",
+        ["--url URL            endpoint root or /v1 URL", "--model ID           model id (auto-detected when omitted)", "--small-model ID     small/fast model id", "--api-key KEY        API key (prefer --api-key-env)", "--api-key-env VAR    environment variable holding the key", "--auth STYLE         none | bearer | x-api-key", "--context N          context window override", "--max-output N       max output override", "--no-probe           skip /v1/models while adding", "--no-activate        keep the current active provider"],
+    ),
+    "providers": (
+        "Usage: hydra providers",
+        "List configured providers and show which one is active.",
+        [],
+    ),
+    "use": (
+        "Usage: hydra use <provider>",
+        "Switch the active provider. Probes the endpoint and detects a missing model.",
+        [],
+    ),
+    "remove": (
+        "Usage: hydra remove <provider>",
+        "Remove a provider from the config.",
+        [],
+    ),
+    "models": (
+        "Usage: hydra models [provider] [--timeout SECONDS] [--json]",
+        "List every live model and its context/output limits.",
+        ["--provider ID  choose a provider", "--json         print machine-readable JSON"],
+    ),
+    "model": (
+        "Usage: hydra model [ID] [--provider ID] [--json]",
+        "Show the active model or save a new default model.",
+        ["ID             model id to select", "--provider ID  choose a provider", "--json         print machine-readable JSON"],
+    ),
+    "usage": (
+        "Usage: hydra usage [--json] [--reset]",
+        "Show observed request, token, and compaction counters.",
+        ["--reset        clear the counters"],
+    ),
+    "test": (
+        "Usage: hydra test [provider] [--tools]",
+        "Check endpoint reachability, a chat completion, and optional tool calling.",
+        ["--provider ID  choose a provider", "--tools        also send a tool-call probe"],
+    ),
+    "doctor": (
+        "Usage: hydra doctor [provider] [--full]",
+        "Check Python, config, provider, model, and installed agent CLIs.",
+        ["--provider ID  choose a provider", "--full         also test chat and tool calling"],
+    ),
+    "status": (
+        "Usage: hydra status [--offline]",
+        "Show the active provider, usage, and installed agent CLIs.",
+        ["--offline      skip live endpoint checks"],
+    ),
+    "env": (
+        "Usage: hydra env [--provider ID] [--redact]",
+        "Print static native environment exports for the active provider.",
+        ["--provider ID  choose a provider", "--redact       hide key and token values"],
+    ),
+    "gateway": (
+        "Usage: hydra gateway [--provider ID] [--model ID] [--host HOST] [--port PORT]",
+        "Run a persistent local gateway for Anthropic, OpenAI, Responses, and Gemini clients.",
+        ["--provider ID  choose a provider", "--model ID     override the default model", "--host HOST    bind address (default 127.0.0.1)", "--port PORT    listen port (default 8787)"],
+    ),
+    "completion": (
+        "Usage: hydra completion bash|zsh|fish",
+        "Print shell completion for the Hydra command.",
+        [],
+    ),
+    "install": (
+        "Usage: hydra install [--bin-dir DIR]",
+        "Link the hydra command into ~/.local/bin (or DIR).",
+        ["--bin-dir DIR  folder for the hydra link"],
+    ),
+    "launch": (
+        "Usage: hydra launch <claude|codex|agy|pi|omp|opencode|aider|goose|qwen|run|shell> [options] [-- args]",
+        "Launch an agent CLI, or run a command with Hydra's gateway environment.",
+        ["--provider ID  override the active provider", "--model ID     override the model", "--bypass       skip tool approval prompts", "--dry-run      show the command and environment only"],
+    ),
+}
+
 COMMANDS = [
     "init",
     "discover",
@@ -74,6 +169,23 @@ COMMANDS = [
     "version",
     "help",
 ]
+
+
+def print_command_help(command: str) -> bool:
+    name = COMMAND_ALIASES.get(command, command)
+    entry = COMMAND_HELP.get(name)
+    if not entry:
+        return False
+    usage, summary, options = entry
+    print(ui.cyan(f"hydra {name}") + " — " + summary)
+    print()
+    print(usage)
+    if options:
+        print()
+        ui.heading("Options")
+        for line in options:
+            print("  " + line)
+    return True
 
 
 def print_help() -> None:
@@ -426,6 +538,8 @@ def cmd_use(args: Sequence[str]) -> int:
                 if not p.get("max_output") and info.get("max_output"):
                     p["max_output"] = int(info["max_output"])
             ui.info(f"detected model: {p['model']}")
+        elif not find_model_info(models, p["model"]):
+            ui.warn(f"saved model '{p['model']}' is not listed by the endpoint; run `hydra model ID` to pick one")
     elif reachable:
         ui.warn("endpoint is reachable but listed no models; set one with `hydra add " + pid + " --model ID`")
     save_config(cfg)
@@ -729,7 +843,7 @@ def cmd_init(args: Sequence[str]) -> int:
     if providers and cfg.get("active"):
         pid = cfg["active"]
         p = providers[pid]
-        print(ui.heading("Ready"))
+        ui.heading("Ready")
         print(f"  Active provider:  {pid} — {p.get('label', pid)}")
         print(f"  Endpoint:         {openai_base(p) if has_openai(p) else anthropic_base(p)}")
         print(f"  Model:            {p.get('model') or '(not set)'}")
@@ -740,10 +854,11 @@ def cmd_init(args: Sequence[str]) -> int:
             client = next((name for name in CLIENTS if ui.which(CLIENTS[name]["binary"])), "claude")
             print("    " + ui.cyan(f"hydra {client}") + "   # or --dry-run first")
         else:
+            print("    " + ui.cyan("hydra claude") + "   # installs Claude Code on first launch")
             print("    " + ui.cyan("hydra doctor"))
         print("    " + ui.cyan("hydra discover") + "   # re-scan anytime")
     else:
-        print(ui.heading("Next step"))
+        ui.heading("Next step")
         print("  No provider is configured yet. Add one in seconds:")
         print("    " + ui.cyan("hydra add ollama") + "        # if Ollama is on :11434")
         print("    " + ui.cyan("hydra add crucible --url http://127.0.0.1:8731"))
@@ -1066,7 +1181,7 @@ def cmd_home(args: Sequence[str]) -> int:
         return 0
 
     print()
-    print(ui.heading("What next?"))
+    ui.heading("What next?")
     print("   1) Launch an agent CLI")
     print("   2) Switch provider")
     print("   3) Test the active provider")
@@ -1106,7 +1221,7 @@ def cmd_home(args: Sequence[str]) -> int:
         for index, pid in enumerate(providers, 1):
             p = cfg["providers"][pid]
             mark = "  (active)" if cfg.get("active") == pid else ""
-            print(f"   {index:>2}) {pid:<16} {p.get('label', pid)} — {p.get('model') or '(auto)'}{mark}")
+            print(f"   {index:>2}) {pid:<16} {p.get('label', pid)} — {p.get('model') or '(not set)'}{mark}")
         try:
             pick = input("  Which provider? [1]: ").strip() or "1"
         except (EOFError, KeyboardInterrupt):
@@ -1137,10 +1252,15 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 target = rest[0]
                 if target in CLIENTS or target in ("run", "shell"):
                     print_client_help(target)
-                else:
+                elif not print_command_help(target):
                     print_help()
             else:
                 print_help()
+            return 0
+        command_name = COMMAND_ALIASES.get(first, first)
+        before_passthrough = rest[: rest.index("--")] if "--" in rest else rest
+        if command_name in COMMAND_HELP and any(arg in ("-h", "--help") for arg in before_passthrough):
+            print_command_help(command_name)
             return 0
         if first in ("-v", "--version", "version"):
             print(f"hydra {__version__}")

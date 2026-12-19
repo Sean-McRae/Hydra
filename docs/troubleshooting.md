@@ -119,6 +119,15 @@ install fails (for example, no network or no `curl`), the error prints the
 official manual command. Run `hydra <agent> --no-install` to skip automatic
 installation, or set `HYDRA_NO_AUTO_INSTALL=1`.
 
+## See what the gateway sent and received
+
+Set `HYDRA_DEBUG_DIR=/tmp/hydra-debug` before a launch or `hydra gateway`. Hydra
+writes each incoming client request body as JSON in that folder. Use it to
+check tool lists, model names, and conversation history when an agent acts
+unexpectedly. No responses or secrets are written by this dump.
+
+To hide the post-exit resume hint, set `HYDRA_NO_RESUME_HINT=1`.
+
 ## Claude Code says it is using the wrong model or refuses to start
 
 1. Check the provider and model in `hydra status`.

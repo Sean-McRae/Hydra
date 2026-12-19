@@ -8,6 +8,7 @@ import shutil
 import stat
 import subprocess
 import sys
+import time
 import urllib.parse
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -16,6 +17,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from .bridge import BridgeServer
 from .catalog import get_catalog, limits_for, resolve_model
 from .install import augment_path, find_binary, install_cli, manual_install_command
+from .resume import build_resume_hint
 from .config import (
     HydraError,
     anthropic_base,
@@ -848,7 +850,7 @@ def plan_aider(
         model_ref = f"anthropic/{model}"
     else:
         raise HydraError(f"Provider '{provider_id}' has no usable endpoint for aider.")
-    cmd = ["aider", "--model", model_ref, "--no-gitignore"]
+    cmd = ["aider", "--model", model_ref, "--no-gitignore", "--no-show-model-warnings", "--no-check-update"]
     if opts.bypass:
         cmd.append("--yes-always")
     cmd.extend(opts.passthrough)
@@ -906,6 +908,7 @@ def plan_qwen(
     cmd = ["qwen"]
     if opts.bypass:
         cmd.append("--yolo")
+        env["QWEN_CODE_SUPPRESS_YOLO_WARNING"] = "1"
     cmd.extend(opts.passthrough)
     return Plan("qwen", cmd, env, provider_id, p, model, [f"OpenAI endpoint: {openai_base(p)}"])
 
@@ -1100,13 +1103,27 @@ def launch_client(client: str, cfg: Dict[str, Any], opts: LaunchOptions) -> int:
         env = dict(plan.env)
         if plan.cwd:
             env["PWD"] = plan.cwd
+        started_at = time.time()
         try:
             completed = subprocess.run(plan.cmd, env=env, cwd=plan.cwd)
+            exit_code = int(completed.returncode or 0)
         except FileNotFoundError as exc:
             raise HydraError(f"Command not found: {plan.cmd[0]}") from exc
         except KeyboardInterrupt:
-            return 130
-        return int(completed.returncode or 0)
+            exit_code = 130
+        if not os.environ.get("HYDRA_NO_RESUME_HINT"):
+            resume_command = build_resume_hint(
+                client,
+                env,
+                plan.cwd or os.getcwd(),
+                opts,
+                pid,
+                cfg.get("active"),
+                started_at,
+            )
+            if resume_command:
+                print(f"  · Resume this session: {resume_command}", file=sys.stderr, flush=True)
+        return exit_code
     finally:
         if bridge is not None:
             bridge.stop()

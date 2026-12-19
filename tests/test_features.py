@@ -367,6 +367,67 @@ class GatewayFeatureTests(unittest.TestCase):
             self.assertTrue(tool_messages)
             self.assertIn("https://example.test/result", tool_messages[-1]["content"])
 
+    def test_responses_mixed_web_search_and_client_tool(self):
+        bridge = self._start()
+        results = [{"title": "Hydra Mixed Result", "url": "https://example.test/mixed", "snippet": "Found it."}]
+        with mock.patch("hydra_cli.bridge.websearch.run_search", return_value=results) as search:
+            first_status, first, _ = request_json(
+                bridge.url + "/v1/responses",
+                {
+                    "model": "mock-model",
+                    "stream": False,
+                    "prompt_cache_key": "mixed-session",
+                    "input": [
+                        {"role": "user", "content": [{"type": "input_text", "text": "mixed search hydra"}]}
+                    ],
+                    "tools": [
+                        {"type": "web_search"},
+                        {"type": "function", "name": "echo", "description": "echo", "parameters": {"type": "object"}},
+                    ],
+                },
+            )
+            self.assertEqual(first_status, 200, first)
+            types = [item.get("type") for item in first["output"]]
+            self.assertIn("web_search_call", types)
+            self.assertIn("function_call", types)
+            function_calls = [item for item in first["output"] if item["type"] == "function_call"]
+            self.assertEqual([item["name"] for item in function_calls], ["echo"])
+            search.assert_called_once()
+
+            second_status, second, _ = request_json(
+                bridge.url + "/v1/responses",
+                {
+                    "model": "mock-model",
+                    "stream": False,
+                    "prompt_cache_key": "mixed-session",
+                    "input": [
+                        {"role": "user", "content": [{"type": "input_text", "text": "mixed search hydra"}]},
+                        {
+                            "type": "function_call",
+                            "call_id": "call_echo_1",
+                            "name": "echo",
+                            "arguments": '{"t": "hi"}',
+                        },
+                        {"type": "function_call_output", "call_id": "call_echo_1", "output": "hi"},
+                    ],
+                    "tools": [
+                        {"type": "web_search"},
+                        {"type": "function", "name": "echo", "description": "echo", "parameters": {"type": "object"}},
+                    ],
+                },
+            )
+            self.assertEqual(second_status, 200, second)
+            message = next(item for item in second["output"] if item["type"] == "message")
+            self.assertEqual(message["content"][0]["text"], "Mixed answer from mock")
+            upstream_second = self.mock.requests[-1]
+            system_text = "\n".join(
+                str(m.get("content") or "")
+                for m in upstream_second["messages"]
+                if isinstance(m, dict) and m.get("role") == "system"
+            )
+            self.assertIn("Web search results from the previous turn", system_text)
+            self.assertIn("https://example.test/mixed", system_text)
+
 
 if __name__ == "__main__":
     unittest.main()

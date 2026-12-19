@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import copy
 import json
+import os
 import threading
 import time
 import urllib.error
@@ -1005,6 +1006,8 @@ class BridgeServer:
         self.provider["_catalog"] = self.catalog
         self.provider_id = str(self.provider.get("id") or self.provider.get("label") or "provider")
         self.tracker = UsageTracker(self.provider_id, self.provider)
+        self._pending_search: Dict[str, List[str]] = {}
+        self._pending_lock = threading.Lock()
         self._server = _BridgeHTTPServer((host, port), _make_handler(self))
         self.host = host
         self.port = int(self._server.server_address[1])
@@ -1033,6 +1036,19 @@ class BridgeServer:
             pass
         if self._thread is not None:
             self._thread.join(timeout=2.0)
+
+    def remember_search(self, key: str, text: str) -> None:
+        if not text:
+            return
+        with self._pending_lock:
+            self._pending_search[key or "default"] = [text]
+
+    def take_search(self, key: str) -> List[str]:
+        with self._pending_lock:
+            pending = self._pending_search.pop(key or "default", None)
+            if pending is None and key:
+                pending = self._pending_search.pop("default", None)
+            return list(pending or [])
 
     def stats(self) -> Dict[str, Any]:
         data = self.tracker.snapshot()
@@ -1163,66 +1179,6 @@ def _hydra_headers(
         "X-Hydra-Compacted": "1" if compacted else "0",
     }
 
-
-def _anthropic_server_web_tool(body: Dict[str, Any], prefix: str = "web_search") -> Optional[Dict[str, Any]]:
-    """Return an Anthropic server tool entry such as web_search_20250305."""
-    for tool in body.get("tools") or []:
-        if isinstance(tool, dict) and str(tool.get("type") or "").startswith(prefix):
-            return tool
-    return None
-
-
-def _has_responses_web_search(body: Dict[str, Any]) -> bool:
-    for tool in body.get("tools") or []:
-        if not isinstance(tool, dict):
-            continue
-        ttype = str(tool.get("type") or "")
-        if ttype == "web_search" or ttype.startswith("web_search_"):
-            return True
-    return False
-
-
-def _content_text(content: Any) -> str:
-    if isinstance(content, str):
-        return content
-    if isinstance(content, list):
-        parts = []
-        for block in content:
-            if isinstance(block, str):
-                parts.append(block)
-            elif isinstance(block, dict) and block.get("type") in ("text", "input_text", "output_text"):
-                parts.append(str(block.get("text") or ""))
-            elif isinstance(block, dict) and "text" in block:
-                parts.append(str(block.get("text") or ""))
-        return "\n".join(p for p in parts if p)
-    return str(content or "")
-
-
-def _extract_web_search_query(body: Dict[str, Any]) -> str:
-    text = ""
-    for message in reversed(body.get("messages") or []):
-        if not isinstance(message, dict) or message.get("role") != "user":
-            continue
-        candidate = _content_text(message.get("content")).strip()
-        if candidate:
-            text = candidate
-            break
-    if not text:
-        return ""
-    lowered = text.lower()
-    for marker in (
-        "perform a web search for the query:",
-        "perform a web search for:",
-        "web search query:",
-        "search query:",
-    ):
-        index = lowered.find(marker)
-        if index >= 0:
-            text = text[index + len(marker):].strip()
-            break
-    if text.startswith("Search the web for "):
-        text = text[len("Search the web for "):].strip()
-    return text.strip()
 
 
 def _anthropic_server_web_tool(body: Dict[str, Any], prefix: str = "web_search") -> Optional[Dict[str, Any]]:
@@ -1469,6 +1425,17 @@ def _make_handler(bridge: BridgeServer) -> type:
             except ValueError as exc:
                 self._send_openai_error(400, str(exc), "invalid_request_error")
                 return
+            debug_dir = os.environ.get("HYDRA_DEBUG_DIR")
+            if debug_dir:
+                try:
+                    from pathlib import Path
+
+                    target_dir = Path(debug_dir).expanduser()
+                    target_dir.mkdir(parents=True, exist_ok=True)
+                    target = target_dir / f"{int(time.time() * 1000)}-{path.strip('/').replace('/', '_') or 'root'}.json"
+                    target.write_text(json.dumps(body, indent=2, ensure_ascii=False), encoding="utf-8")
+                except Exception:
+                    pass
 
             gemini = None
             for prefix in ("/v1beta/models/", "/v1/models/"):
@@ -1901,6 +1868,10 @@ def _make_handler(bridge: BridgeServer) -> type:
                 }
             )
             note = f"You can search the live web with the {search_name} tool. Use it for current information, then answer with sources."
+            session_key = str(body.get("prompt_cache_key") or body.get("previous_response_id") or "default")
+            pending = bridge.take_search(session_key)
+            if pending:
+                note += "\n\nWeb search results from the previous turn:\n\n" + "\n\n".join(pending)
             if messages and isinstance(messages[0], dict) and messages[0].get("role") == "system" and isinstance(messages[0].get("content"), str):
                 messages[0]["content"] = messages[0]["content"] + "\n\n" + note
             else:
@@ -1957,35 +1928,50 @@ def _make_handler(bridge: BridgeServer) -> type:
                 calls = [c for c in (message.get("tool_calls") or []) if isinstance(c, dict)]
                 search_calls = [c for c in calls if str(((c.get("function") or {}).get("name")) or "") == search_name]
                 other_calls = [c for c in calls if c not in search_calls]
+
+                def execute_search(call: Dict[str, Any]) -> str:
+                    fn = call.get("function") or {}
+                    raw_args = fn.get("arguments")
+                    try:
+                        args = json.loads(raw_args) if isinstance(raw_args, str) and raw_args else (raw_args if isinstance(raw_args, dict) else {})
+                    except Exception:
+                        args = {}
+                    if not isinstance(args, dict):
+                        args = {}
+                    query = str(args.get("query") or "").strip()
+                    allowed = args.get("allowed_domains") if isinstance(args.get("allowed_domains"), list) else None
+                    blocked = args.get("blocked_domains") if isinstance(args.get("blocked_domains"), list) else None
+                    results = websearch.run_search(query, allowed, blocked) if query else []
+                    text = websearch.format_results_text(query, results, max_chars=4000)
+                    search_items.append(
+                        {
+                            "id": f"ws_{uuid.uuid4().hex[:24]}",
+                            "type": "web_search_call",
+                            "status": "completed",
+                            "action": {"type": "search", "query": query},
+                        }
+                    )
+                    return text
+
+                if search_calls and other_calls:
+                    # Codex cannot execute web_search itself. Run the search now,
+                    # keep the results for the next turn, and let Codex run the
+                    # other tool calls in the same response.
+                    texts = [execute_search(call) for call in search_calls]
+                    bridge.remember_search(session_key, "\n\n".join(t for t in texts if t))
+                    try:
+                        payload["choices"][0]["message"]["tool_calls"] = other_calls
+                    except Exception:
+                        pass
+                    last_payload = payload
+                    break
                 if search_calls and not other_calls and round_index < rounds - 1:
                     assistant_msg: Dict[str, Any] = {"role": "assistant", "content": message.get("content"), "tool_calls": search_calls}
                     if message.get("reasoning_content"):
                         assistant_msg["reasoning_content"] = message["reasoning_content"]
                     messages.append(assistant_msg)
-                    texts: List[str] = []
-                    for call in search_calls:
-                        fn = call.get("function") or {}
-                        raw_args = fn.get("arguments")
-                        try:
-                            args = json.loads(raw_args) if isinstance(raw_args, str) and raw_args else (raw_args if isinstance(raw_args, dict) else {})
-                        except Exception:
-                            args = {}
-                        if not isinstance(args, dict):
-                            args = {}
-                        query = str(args.get("query") or "").strip()
-                        allowed = args.get("allowed_domains") if isinstance(args.get("allowed_domains"), list) else None
-                        blocked = args.get("blocked_domains") if isinstance(args.get("blocked_domains"), list) else None
-                        results = websearch.run_search(query, allowed, blocked) if query else []
-                        text = websearch.format_results_text(query, results, max_chars=4000)
-                        texts.append(text)
-                        search_items.append(
-                            {
-                                "id": f"ws_{uuid.uuid4().hex[:24]}",
-                                "type": "web_search_call",
-                                "status": "completed",
-                                "action": {"type": "search", "query": query},
-                            }
-                        )
+                    texts = [execute_search(call) for call in search_calls]
+                    for call, text in zip(search_calls, texts):
                         messages.append(
                             {
                                 "role": "tool",

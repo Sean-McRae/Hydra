@@ -114,6 +114,8 @@ agent talks to it.
 
 If the agent CLI is not installed yet, Hydra installs it per-user (no sudo) on
 first launch and continues automatically. Use `--no-install` to disable this.
+When an interactive session exits, Hydra prints a runnable `hydra <agent>`
+resume command with the session id (or `--continue` when the CLI has no id).
 
 ```bash
 # Claude Code (Anthropic API through the Hydra gateway)

@@ -9,7 +9,8 @@ option, environment variable, and config field.
 - Color is enabled only on a terminal and is disabled by `NO_COLOR=1`.
 - No command contacts a network service except the provider endpoints you
   configured (or local discovery probes).
-- `--help` works at the top level and on `add`, `launch`, and each client.
+- `--help` works at the top level, on every command (`hydra init --help`),
+  and on each client (`hydra claude --help`). `hydra help <command>` works too.
 
 ## Environment variables
 
@@ -20,6 +21,10 @@ option, environment variable, and config field.
 | `XDG_CONFIG_HOME` | Used to compute the default config directory |
 | `NO_COLOR` | Disable ANSI color when set |
 | `HYDRA_VERBOSE` | Print detailed launch notes (normal launches print one summary line) |
+| `HYDRA_NO_AUTO_INSTALL` | Disable automatic per-user install of missing agent CLIs |
+| `HYDRA_INSTALL_TIMEOUT` | Seconds before one CLI installer attempt times out (default 300) |
+| `HYDRA_NO_RESUME_HINT` | Hide the post-exit resume command |
+| `HYDRA_DEBUG_DIR` | Dump incoming gateway request bodies as JSON in this folder |
 | `SHELL` | Shell used by `hydra shell` (default `/bin/bash`) |
 | `<api_key_env>` | Any provider's referenced API key variable |
 | `CLAUDE_CONFIG_DIR` | Existing Claude config directory; disables Claude isolation when set |
@@ -101,8 +106,9 @@ and auth state.
 
 ### `hydra use <provider>`
 
-Sets the active provider. Use `hydra add ...` again to edit a provider's model
-or endpoint.
+Sets the active provider. Hydra probes the endpoint and saves the first live
+model when none is set, and warns if the saved model is not listed. Use
+`hydra add ...` again to edit a provider's model or endpoint.
 
 ### `hydra remove <provider>` (alias: `rm`)
 
