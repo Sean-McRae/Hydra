@@ -80,6 +80,8 @@ curl -fsSL https://raw.githubusercontent.com/Sean-McRae/Hydra/main/install.sh | 
 
 The installer puts Hydra in `~/.local/share/hydra` and links
 `~/.local/bin/hydra`. It needs `curl`, `tar`, and Python 3.9 or newer. No sudo.
+Update later with `hydra update`; add `--check` to see if an update is
+available without installing it.
 
 Other options:
 

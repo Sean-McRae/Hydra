@@ -24,6 +24,9 @@ All notable changes to Hydra are recorded here.
   cover every command instead of only `add` and launch commands.
 - `HYDRA_DEBUG_DIR` dumps incoming gateway request bodies as JSON to help debug
   agent tool behavior.
+- `hydra update [--check]` updates an installed Hydra copy from GitHub main in
+  place, or pulls a git checkout, without touching config or sessions. `--check`
+  reports whether an update is available.
 
 ### Changed
 

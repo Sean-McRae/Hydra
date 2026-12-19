@@ -129,6 +129,17 @@ provider's default model together with that model's context window and max
 output. Inside a launched CLI, `/model` switches models without changing the
 saved default.
 
+### `hydra update [--check]`
+
+Updates Hydra from the `main` branch on GitHub. For the standalone install
+(`~/.local/share/hydra`), it downloads the latest files, checks whether they
+differ, and replaces them in place. Your config and sessions are untouched.
+For a git checkout, it runs `git pull --ff-only`. `--check` reports whether an
+update is available without changing files.
+
+If Hydra was installed with pip or pipx, update it with that tool instead.
+Hydra prints an error and does not overwrite package-managed files.
+
 ### `hydra usage [--json] [--reset]`
 
 Shows local utilization counters from `~/.config/hydra/usage.json`: requests,

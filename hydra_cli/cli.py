@@ -41,6 +41,7 @@ from .config import (
 )
 from .discovery import PRESETS, add_discovered, discover, slugify
 from .health import run_doctor, run_test
+from .update import update_hydra
 from .usage import read_usage, reset_usage
 
 COMMAND_ALIASES = {
@@ -126,6 +127,11 @@ COMMAND_HELP: Dict[str, Tuple[str, str, List[str]]] = {
         "Print shell completion for the Hydra command.",
         [],
     ),
+    "update": (
+        "Usage: hydra update [--check]",
+        "Update Hydra to the latest version from GitHub.",
+        ["--check       report whether an update is available without installing it"],
+    ),
     "install": (
         "Usage: hydra install [--bin-dir DIR]",
         "Link the hydra command into ~/.local/bin (or DIR).",
@@ -166,6 +172,7 @@ COMMANDS = [
     "gateway",
     "completion",
     "install",
+    "update",
     "version",
     "help",
 ]
@@ -207,6 +214,7 @@ def print_help() -> None:
   hydra env [--provider ID]          Print shell exports for the active provider
   hydra gateway [--port 8787]        Run the Hydra gateway (Anthropic + OpenAI + Responses + Gemini)
   hydra install [--bin-dir DIR]      Link the hydra command into ~/.local/bin
+  hydra update [--check]             Update Hydra to the latest version
   hydra version                      Print the version
 
 Agents:
@@ -1064,6 +1072,17 @@ def cmd_env(args: Sequence[str]) -> int:
     return 0
 
 
+def cmd_update(args: Sequence[str]) -> int:
+    if _has_help(args):
+        print_command_help("update")
+        return 0
+    opts, positional = parse_options(args, boolean={"--check"})
+    if positional:
+        raise HydraError("Usage: hydra update [--check]")
+    update_hydra(check_only=bool(opts.get("--check")))
+    return 0
+
+
 def cmd_gateway(args: Sequence[str]) -> int:
     opts, positional = parse_options(args, value={"--provider", "--model", "--host", "--port", "--timeout"})
     if positional:
@@ -1304,6 +1323,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             return cmd_completion(rest)
         if first == "install":
             return cmd_install(rest)
+        if first == "update":
+            return cmd_update(rest)
         raise HydraError(f"Unknown command: {first}. Run `hydra --help` to see all commands.")
     except HydraError as exc:
         print(f"error: {exc}", file=sys.stderr)
