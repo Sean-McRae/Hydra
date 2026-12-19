@@ -3,8 +3,8 @@
 Hydra has one adapter per agent. Each adapter reads the active provider (or
 `--provider ID`), resolves the selected model from the live catalog, and
 launches the agent through Hydra's local gateway. That gives every client the
-same `/model` switching, per-model limits, compaction, output clamping, and
-utilization counters.
+same `/model` switching, per-model limits, compaction, output clamping,
+utilization counters, and working tools — including web search.
 
 ## Common launch options
 
@@ -71,6 +71,13 @@ without the `model` key. `CLAUDE_CONFIG_DIR` points there, so launching against
 a local model never changes your plain `claude` defaults. Set
 `--no-isolate` or `CLAUDE_CONFIG_DIR` to opt out.
 
+**Built-in web search:** Claude Code's `WebSearch` uses Anthropic's server-side
+`web_search_20250305` tool. The gateway intercepts that sub-request, runs a
+keyless DuckDuckGo search, and returns standard `server_tool_use`,
+`web_search_tool_result`, and summary text blocks, so search works against any
+provider instead of failing on a local model. No extra configuration or API key
+is needed. `WebFetch` stays client-side and works normally.
+
 **Bypass:** `--bypass` adds `--permission-mode bypassPermissions`.
 
 **Files touched:** only the isolated config directory above (created at launch,
@@ -96,12 +103,61 @@ codex -m MODEL
 `HYDRA_PROVIDER_KEY` holds the key or `local`. `OPENAI_BASE_URL`,
 `OPENAI_API_KEY`, and `OPENAI_MODEL` are also exported for tools Codex spawns.
 
+**Live model catalog:** at launch Hydra reads the installed Codex's own bundled
+catalog (`codex debug models --bundled`) and writes
+`~/.config/hydra/codex/<provider>-models.json`. Every model in Hydra's live
+catalog is registered with its real context window, and Codex starts with
+`-c model_catalog_json=...`. This removes Codex's unknown-model warning, keeps
+Codex's freeform `apply_patch` tool available, and makes Codex's own `/model`
+picker list only the provider's live models. If the installed Codex has no
+`debug models` command, Hydra falls back to `-c model_context_window=...` and
+`-c model_auto_compact_token_limit=...` as before.
+
+**Built-in web search:** Hydra adds `--search` to every Codex launch. Codex's
+Responses `web_search` tool is emulated by the gateway with keyless DuckDuckGo
+results and `web_search_call` items, so search works through any provider.
+
+**Tool compatibility:** Responses freeform tools such as `apply_patch` are
+translated as normal function tools for Chat/Anthropic backends and converted
+back to `custom_tool_call` items, including multi-turn history and streaming.
+
+Hydra also passes `--no-daemon` so Codex runs embedded for that launch; this
+avoids the shared-background-server warning that `-c` overrides trigger in the
+interactive TUI.
+
 **Bypass:** `--bypass` adds `--dangerously-bypass-approvals-and-sandbox`.
 
 Codex works with any configured provider through Hydra's gateway, including
-OpenAI-only servers such as Ollama and Anthropic-only endpoints. The gateway
-also passes the selected model's context window and auto-compact limit to Codex
-with `-c model_context_window=...` and `-c model_auto_compact_token_limit=...`.
+OpenAI-only servers such as Ollama and Anthropic-only endpoints.
+
+## Agy CLI — `hydra agy`
+
+**Protocol:** Gemini API through the gateway. Hydra serves
+`POST /v1beta/models/<id>:generateContent`,
+`POST /v1beta/models/<id>:streamGenerateContent?alt=sse`, and
+`POST /v1beta/models/<id>:countTokens`, translating to OpenAI Chat or Anthropic
+Messages as needed. Agy (Google Antigravity CLI) uses these routes directly.
+
+**Config file:** `~/.gemini/antigravity-cli/settings.json`. Hydra merges its
+models and preserves unrelated keys and user custom models:
+
+- `modelProvider: "gemini"` and `model: <selected model>`.
+- `customModelsConfig.customModels["hydra:<id>"]` for every live model, with
+  `maxTokens` (context) and `maxOutputTokens` from Hydra's live catalog.
+- `hydra:`-managed entries are refreshed on each launch; your own entries stay.
+- A one-time backup is saved as `settings.json.hydra-bak`.
+
+**Environment Hydra sets:**
+
+| Variable | Value |
+|---|---|
+| `GEMINI_API_KEY` | Provider key, or `local` for keyless providers |
+| `GOOGLE_GEMINI_BASE_URL` | Hydra gateway root |
+| `GEMINI_MODEL` | Selected model |
+
+**Launch:** `agy --model <model>` plus arguments. Agy's `/model` picker lists
+all of Hydra's live models.
+**Bypass:** `--bypass` adds `--dangerously-skip-permissions`.
 
 ## Pi — `hydra pi`
 
@@ -272,7 +328,8 @@ a persistent `hydra gateway` when you need the gateway.
 | Client | Writes at launch | Backup |
 |---|---|---|
 | Claude Code | `~/.config/hydra/claude/` (isolated settings + symlinks) | n/a |
-| Codex CLI | nothing | n/a |
+| Codex CLI | `~/.config/hydra/codex/<provider>-models.json` | overwritten each launch |
+| Agy CLI | `~/.gemini/antigravity-cli/settings.json` | `.hydra-bak` once |
 | Pi | `~/.pi/agent/models.json`, `~/.pi/agent/settings.json` | `.hydra-bak` once each |
 | OMP | `~/.omp/agent/models.yml` | `.hydra-bak` once |
 | OpenCode | `<project>/opencode.json` | `.hydra-bak` once |

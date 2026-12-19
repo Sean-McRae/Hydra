@@ -119,6 +119,9 @@ hydra claude --bypass
 # Codex CLI (Responses API through the Hydra gateway)
 hydra codex
 
+# Agy CLI (Gemini API through the Hydra gateway)
+hydra agy
+
 # Pi, Oh My Pi, OpenCode, Aider, Goose, Qwen Code
 hydra pi
 hydra omp
@@ -138,6 +141,9 @@ Notes:
   `hydra pi --provider ollama --model qwen3-coder:30b`.
 - Arguments for the client itself go after the Hydra options, or after `--`:
   `hydra claude -- -p "summarize this repo"`.
+- Built-in web search works in every CLI. Claude Code's `WebSearch` and Codex's
+  `--search` are emulated by the Hydra gateway, so no extra search key or
+  configuration is needed.
 - Inside the CLI, `/model` lists every model served by the provider. Switching
   adapts context and output limits, compaction thresholds, and counters on the
   next request. No restart is needed.
@@ -155,7 +161,7 @@ hydra model                   # active model and live catalog
 hydra model <id>              # set the saved default model
 hydra usage                   # requests, tokens, compactions, context utilization
 hydra remove old-server       # remove a provider
-hydra gateway --port 8787     # persistent gateway: Anthropic + OpenAI + Responses
+hydra gateway --port 8787     # persistent gateway: Anthropic + OpenAI + Responses + Gemini
 ```
 
 ## Optional: shell completion

@@ -135,6 +135,39 @@ print the gateway notes. If the agent still fails, run
   which translates to OpenAI Chat or Anthropic when needed. Check that the
   provider still answers `hydra test <provider> --tools` and that the server
   did not reject a tool schema or context size.
+- **Codex shows a model-metadata warning:** Hydra generates a model catalog
+  from the installed Codex (`codex debug models --bundled`) and passes it with
+  `-c model_catalog_json=...`. If the warning still appears, your Codex version
+  may not support `debug models` or the catalog could not be written; update
+  Codex or check that `~/.config/hydra/codex/` is writable.
+- **Codex `apply_patch` or tool calls fail:** freeform tools are translated by
+  the gateway. Confirm Codex is launched with `hydra codex` (which points at
+  the gateway) and that the upstream accepts function tools.
+
+## Web search fails or is unavailable in a CLI
+
+Claude Code's built-in `WebSearch` and Codex's `--search` rely on hosted
+Anthropic/OpenAI tools that local model servers do not implement. When launched
+through Hydra, the gateway emulates both with keyless DuckDuckGo results:
+
+- Launch through `hydra claude` or `hydra codex`; a plain `claude` or `codex`
+  pointing directly at a local server bypasses the emulation.
+- The gateway host needs outbound HTTPS access to `lite.duckduckgo.com` (or
+  `html.duckduckgo.com`). Test from the same machine with
+  `curl -sI https://lite.duckduckgo.com/lite/?q=test`.
+- If a global Claude Code `PreToolUse` hook or plugin blocks `WebSearch`, that
+  policy still applies; remove or adjust the hook if you want the built-in tool.
+- `WebFetch` is client-side, so it follows Claude Code's own network and
+  sandbox rules.
+
+## Agy does not list Hydra models or exits at startup
+
+`hydra agy` merges Hydra models into `~/.gemini/antigravity-cli/settings.json`.
+If that file is not valid JSON, Hydra stops without overwriting it; move or fix
+the file, then rerun `hydra agy`. Hydra backs up the original once as
+`settings.json.hydra-bak` and preserves unrelated keys and non-`hydra:` custom
+models. Verify the file contains `modelProvider: "gemini"` and `hydra:<model>`
+entries, then restart Agy.
 - **Context full or compaction errors:** Hydra compacts long histories
   automatically and returns a clear 400 when a prompt leaves no room for an
   answer. Check `hydra model` for the real context and output limits, or lower

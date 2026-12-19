@@ -140,6 +140,87 @@ def _json_write(path: Path, data: Any, mode: int = 0o600) -> None:
     os.replace(tmp, path)
 
 
+def _codex_model_catalog(p: Dict[str, Any], provider_id: str, model: str, small: str) -> Optional[Path]:
+    """Write a Codex model catalog from the installed Codex plus live limits.
+
+    Codex needs metadata for custom model ids to keep apply_patch and to show
+    only Hydra's live models in /model. The shape comes from the installed
+    Codex's own bundled catalog, so it adapts across Codex versions; every
+    model's context window comes from Hydra's live catalog, never a constant.
+    """
+    codex = shutil.which("codex")
+    if not codex:
+        return None
+    try:
+        proc = subprocess.run(
+            [codex, "debug", "models", "--bundled"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        )
+    except Exception:
+        return None
+    if proc.returncode != 0 or not proc.stdout.strip():
+        return None
+    try:
+        bundled = json.loads(proc.stdout)
+        templates = bundled.get("models") if isinstance(bundled, dict) else None
+    except Exception:
+        return None
+    if not isinstance(templates, list) or not templates:
+        return None
+    usable = [m for m in templates if isinstance(m, dict) and m.get("slug") and m.get("apply_patch_tool_type")]
+    if not usable:
+        usable = [m for m in templates if isinstance(m, dict) and m.get("slug")]
+    if not usable:
+        return None
+    # Prefer a standard Responses catalog entry (no lite/code-mode extension),
+    # because Hydra translates the Responses API for every backend.
+    template = next((m for m in usable if not m.get("use_responses_lite") and not m.get("tool_mode")), usable[0])
+    rows = _catalog_rows(p, model, small)
+    entries: List[Dict[str, Any]] = []
+    seen = set()
+    for index, row in enumerate(rows):
+        mid = str(row.get("id") or "").strip()
+        if not mid or mid in seen:
+            continue
+        seen.add(mid)
+        entry = copy.deepcopy(template)
+        entry.update(
+            {
+                "slug": mid,
+                "display_name": mid,
+                "description": f"{p.get('label') or provider_id} via Hydra",
+                "priority": index + 1,
+                "visibility": "list",
+                "supported_in_api": True,
+                "use_responses_lite": False,
+                "tool_mode": None,
+                "additional_speed_tiers": [],
+                "service_tiers": [],
+                "availability_nux": None,
+                "upgrade": None,
+                "experimental_supported_tools": [],
+                "input_modalities": ["text", "image"],
+            }
+        )
+        ctx = _int_or_none(row.get("context"))
+        if ctx:
+            entry["context_window"] = ctx
+            entry["max_context_window"] = ctx
+        entries.append(entry)
+    if not entries:
+        return None
+    safe = "".join(ch if ch.isalnum() or ch in "-_" else "-" for ch in (provider_id or "provider"))
+    path = config_dir() / "codex" / f"{safe}-models.json"
+    try:
+        _json_write(path, {"models": entries})
+    except OSError:
+        return None
+    return path
+
+
 def _backup_once(path: Path) -> None:
     if path.exists():
         backup = path.with_name(path.name + ".hydra-bak")
@@ -617,8 +698,12 @@ def plan_codex(
     env["OPENAI_API_KEY"] = key
     env["OPENAI_BASE_URL"] = openai_base(p)
     ctx, out = _model_context(p, model)
-    cmd = [
-        "codex",
+    cmd = ["codex"]
+    if "--no-daemon" not in opts.passthrough:
+        # -c overrides run in embedded mode; --no-daemon selects it cleanly
+        # and avoids Codex's shared-server warning in the interactive TUI.
+        cmd.append("--no-daemon")
+    cmd.extend([
         "-m",
         model,
         "-c",
@@ -631,18 +716,24 @@ def plan_codex(
         'model_providers.hydra.env_key="HYDRA_PROVIDER_KEY"',
         "-c",
         f'model_providers.hydra.wire_api="{wire}"',
-    ]
-    if ctx:
-        cmd.extend(["-c", f"model_context_window={int(ctx)}"])
-        cmd.extend(["-c", f"model_auto_compact_token_limit={max(1024, int(ctx * 0.8))}"])
+    ])
+    catalog_path = _codex_model_catalog(p, provider_id, model, small) if write else None
+    if catalog_path is not None:
+        cmd.extend(["-c", f"model_catalog_json={json.dumps(str(catalog_path))}"])
+        notes = [f"OpenAI Responses endpoint: {openai_base(p)}"]
+        notes.append(f"model catalog: {len(_catalog_rows(p, model, small))} models ({catalog_path})")
+    else:
+        if ctx:
+            cmd.extend(["-c", f"model_context_window={int(ctx)}"])
+            cmd.extend(["-c", f"model_auto_compact_token_limit={max(1024, int(ctx * 0.8))}"])
+        notes = [f"OpenAI Responses endpoint: {openai_base(p)}"]
+        if ctx:
+            notes.append(f"context window: {ctx}" + (f", max output: {out}" if out else ""))
     if opts.bypass:
         cmd.append("--dangerously-bypass-approvals-and-sandbox")
     if "--search" not in opts.passthrough:
         cmd.append("--search")
     cmd.extend(opts.passthrough)
-    notes = [f"OpenAI Responses endpoint: {openai_base(p)}"]
-    if ctx:
-        notes.append(f"context window: {ctx}" + (f", max output: {out}" if out else ""))
     return Plan("codex", cmd, env, provider_id, p, model, notes)
 
 

@@ -6,8 +6,10 @@ adds the same capabilities for every CLI:
 * dynamic model resolution and switching (``/model``) from a live catalog
 * per-model context/output limits and safe output-token clamping
 * automatic conversation compaction when a request would overflow the model
-* native Protocol passthrough when supported, and Anthropic <-> OpenAI
-  translation when it is not
+* native protocol passthrough when supported, and translation between
+  Anthropic, OpenAI Chat, OpenAI Responses, and Gemini APIs when it is not
+* freeform/custom tool translation (for example Codex ``apply_patch``)
+* server-side web-search emulation for Claude Code and Codex
 * persistent utilization counters exposed at /stats, /usage, and ``hydra usage``
 """
 from __future__ import annotations
@@ -59,6 +61,7 @@ from .translate import (
     emit_responses_as_stream,
     openai_chat_to_responses_response,
     openai_to_anthropic_request as openai_body_to_anthropic,
+    responses_custom_tool_names,
     responses_to_openai_chat,
     stream_anthropic_to_openai,
     stream_anthropic_to_responses,
@@ -1862,6 +1865,7 @@ def _make_handler(bridge: BridgeServer) -> type:
                 self._model_not_found(exc, requested, anthropic=False)
                 return
             chat = responses_to_openai_chat(body)
+            custom_tools = responses_custom_tool_names(body)
             chat["model"] = model
             messages = chat.setdefault("messages", [])
             if not isinstance(messages, list):
@@ -2008,7 +2012,7 @@ def _make_handler(bridge: BridgeServer) -> type:
                 "output_tokens": totals["output"],
                 "cached_tokens": totals["cached"],
             }
-            response = openai_chat_to_responses_response(last_payload, model, extra_items=search_items, usage_override=usage_override)
+            response = openai_chat_to_responses_response(last_payload, model, extra_items=search_items, usage_override=usage_override, custom_tools=custom_tools)
             hydra = _hydra_headers(bridge.provider_id, requested, model, ctx, final_out or min(base_out, out_limit), compacted)
             bridge.tracker.record(
                 model,
@@ -2856,6 +2860,7 @@ def _make_handler(bridge: BridgeServer) -> type:
                 self._model_not_found(exc, requested, anthropic=False)
                 return
             chat = responses_to_openai_chat(body)
+            custom_tools = responses_custom_tool_names(body)
             chat["model"] = model
             messages = chat.get("messages") or []
             tools = chat.get("tools")
@@ -2928,12 +2933,12 @@ def _make_handler(bridge: BridgeServer) -> type:
                         max_output=desired_out,
                         requested_model=requested,
                     )
-                    self._send_json(200, anthropic_to_responses_response(payload, model), hydra)
+                    self._send_json(200, anthropic_to_responses_response(payload, model, custom_tools=custom_tools), hydra)
                     return
                 self._start_sse(hydra, "text/event-stream; charset=utf-8")
                 content_type = (upstream.headers.get("Content-Type") or "").lower()
                 if "text/event-stream" in content_type:
-                    usage = stream_anthropic_to_responses(upstream, self.wfile, model)
+                    usage = stream_anthropic_to_responses(upstream, self.wfile, model, custom_tools=custom_tools)
                     bridge.tracker.record(
                         model,
                         input_tokens=usage.get("input_tokens") or prompt_est,
@@ -2968,7 +2973,7 @@ def _make_handler(bridge: BridgeServer) -> type:
                             max_output=desired_out,
                             requested_model=requested,
                         )
-                        emit_responses_as_stream(self.wfile, anthropic_to_responses_response(payload, model))
+                        emit_responses_as_stream(self.wfile, anthropic_to_responses_response(payload, model, custom_tools=custom_tools))
                 self.close_connection = True
             except (BrokenPipeError, ConnectionResetError):
                 self.close_connection = True

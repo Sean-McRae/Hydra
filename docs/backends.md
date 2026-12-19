@@ -16,9 +16,12 @@ set `openai_url`. `<anthropic_base>` is `url` without a trailing `/v1`.
 
 Every client launch goes through Hydra's local gateway, whatever the provider's
 native protocol is. The gateway exposes Anthropic Messages, OpenAI Chat
-Completions, and OpenAI Responses. It passes through requests natively when the
-provider supports that protocol and translates the missing direction otherwise.
-You never need to change the provider protocol to make a client work.
+Completions, OpenAI Responses, and Gemini `generateContent` /
+`streamGenerateContent` / `countTokens`. It passes through requests natively
+when the provider supports that protocol and translates the missing direction
+otherwise. You never need to change the provider protocol to make a client work.
+Server-side web search tools used by Claude Code and Codex are emulated by the
+gateway with keyless DuckDuckGo results, so search works on every backend.
 
 Translation covers:
 
@@ -263,11 +266,14 @@ know the real limits. Nothing is hardcoded to a model name or fixed context size
 | Server speaks | Client needs | What Hydra does |
 |---|---|---|
 | OpenAI only | Anthropic (Claude Code, Aider, Goose) | Gateway translates Anthropic Messages to OpenAI Chat |
-| OpenAI only | OpenAI Responses (Codex) | Gateway translates Responses to OpenAI Chat |
+| OpenAI only | OpenAI Responses (Codex) | Gateway translates Responses to OpenAI Chat, including custom tools and web search |
+| OpenAI only | Gemini (Agy) | Gateway translates Gemini to OpenAI Chat |
 | Anthropic only | OpenAI Chat (Pi, OMP, OpenCode, Aider, Goose, Qwen, `hydra run`) | Gateway translates OpenAI Chat to Anthropic Messages |
 | Anthropic only | OpenAI Responses (Codex) | Gateway translates Responses to Anthropic Messages |
-| Both | Any client | Native passthrough for Anthropic and OpenAI Chat; Responses through the gateway |
+| Anthropic only | Gemini (Agy) | Gateway translates Gemini to Anthropic Messages |
+| Both | Any client | Native passthrough for Anthropic and OpenAI Chat; Responses and Gemini through the gateway |
 
 Every combination works. Codex does not need a server with a native
-`/v1/responses` endpoint, and Claude Code does not need a native Anthropic
-endpoint.
+`/v1/responses` endpoint, Agy does not need a native Gemini endpoint, and
+Claude Code does not need a native Anthropic endpoint. Web search also works on
+every combination through the gateway.

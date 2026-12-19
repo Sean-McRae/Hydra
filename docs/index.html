@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Hydra — Every local LLM. Every coding agent. One command.</title>
-  <meta name="description" content="Hydra connects any local or remote LLM to Claude Code, Codex, Pi, Oh My Pi, OpenCode, Aider, Goose, Qwen Code, and your own tools with one adaptive gateway. Live model switching, per-model limits, compaction, and usage counters.">
+  <meta name="description" content="Hydra is the universal AI coding agent gateway: launch Claude Code, Codex, Agy, Pi, Oh My Pi, OpenCode, Aider, Goose, and Qwen Code on any OpenAI, Anthropic, or Gemini-compatible model with live model switching, dynamic limits, auto-compaction, built-in web search, tool-call translation, and usage counters.">
   <meta name="theme-color" content="#070b14">
-  <meta property="og:title" content="Hydra — Many heads. One command.">
-  <meta property="og:description" content="Connect every local LLM to every coding agent. Local or remote, OpenAI or Anthropic.">
+  <meta property="og:title" content="Hydra — The universal AI coding agent gateway">
+  <meta property="og:description" content="Every model. Every coding agent. One command. Any OpenAI, Anthropic, or Gemini-compatible endpoint with built-in web search and live model switching.">
   <meta property="og:type" content="website">
   <meta property="og:image" content="assets/social-preview.png">
   <meta name="twitter:card" content="summary_large_image">
@@ -41,9 +41,9 @@
   <section class="hero">
     <div class="wrap hero-grid">
       <div>
-        <span class="eyebrow"><span class="dot"></span> v0.1 · Open source · MIT</span>
+        <span class="eyebrow"><span class="dot"></span> v0.1 · Open source · MIT · Universal agent gateway</span>
         <h1>Every local LLM.<br><span class="grad">Every coding agent.</span><br>One command.</h1>
-        <p class="lede">Hydra finds your model servers, keeps <strong>one clean config</strong>, and launches any coding agent through a local gateway that adapts to every model. Switch models with <strong><code>/model</code></strong>, clamp output limits, compact long sessions, and track usage automatically. <strong>Not tied to Ollama or one API family.</strong></p>
+        <p class="lede">Hydra finds your model servers, keeps <strong>one clean config</strong>, and launches Claude Code, Codex, Agy, or any coding agent through a local gateway that adapts to every model. Switch models with <strong><code>/model</code></strong>, keep tools and <strong>built-in web search</strong> working, compact long sessions, and track usage automatically. <strong>Not tied to Ollama or one API family.</strong></p>
 
         <div class="install">
           <span class="prompt" aria-hidden="true">$</span>
@@ -61,6 +61,8 @@
           <span class="chip">Zero dependencies</span>
           <span class="chip">Python 3.9+</span>
           <span class="chip">Live <code>/model</code> switching</span>
+          <span class="chip">Built-in web search</span>
+          <span class="chip">Gemini API compatible</span>
           <span class="chip">Adaptive limits</span>
           <span class="chip">Usage counters</span>
           <span class="chip">No telemetry</span>
@@ -76,7 +78,7 @@
 <pre class="term-body"><span class="ps">$</span> <span class="cmd">hydra init</span>
 <span class="ok">  ✓</span> found 1 local model server
 <span class="ok">  ✓</span> added provider: crucible
-<span class="ok">  ✓</span> agent CLIs found: Claude Code, Codex CLI, Pi, OpenCode
+<span class="ok">  ✓</span> agent CLIs found: Claude Code, Codex CLI, Agy CLI, Pi, OpenCode
 
   <span class="inf">Ready</span>
     Active provider:  crucible — Crucible
@@ -92,7 +94,7 @@
 <span class="ps">$</span> <span class="cmd">hydra claude --bypass</span>
   <span class="mag">→</span> Hydra <span class="mag">·</span> Crucible / crucible <span class="mag">·</span> 524,288 context <span class="mag">·</span> 32,000 max output
 
-<span class="cmt"># inside Claude Code, Pi, OpenCode, Codex...</span>
+<span class="cmt"># inside Claude Code, Codex, Agy, Pi, OpenCode...</span>
 <span class="cmt"># /model switches live and adapts limits, compaction, and counters</span>
 </pre>
         </div>
@@ -104,7 +106,7 @@
       <div class="strip-inner">
         <b>Crucible</b><span class="sep">·</span><b>Ollama</b><span class="sep">·</span><b>llama.cpp</b><span class="sep">·</span><b>LM Studio</b><span class="sep">·</span><b>vLLM</b><span class="sep">·</span><b>LiteLLM</b><span class="sep">·</span><b>Any endpoint</b>
         <span class="sep">→</span>
-        <b>Claude Code</b><span class="sep">·</span><b>Codex</b><span class="sep">·</span><b>Pi</b><span class="sep">·</span><b>OMP</b><span class="sep">·</span><b>OpenCode</b><span class="sep">·</span><b>Aider</b><span class="sep">·</span><b>Goose</b><span class="sep">·</span><b>Qwen Code</b>
+        <b>Claude Code</b><span class="sep">·</span><b>Codex</b><span class="sep">·</span><b>Agy</b><span class="sep">·</span><b>Pi</b><span class="sep">·</span><b>OMP</b><span class="sep">·</span><b>OpenCode</b><span class="sep">·</span><b>Aider</b><span class="sep">·</span><b>Goose</b><span class="sep">·</span><b>Qwen Code</b>
       </div>
     </div>
   </section>
@@ -133,19 +135,19 @@
         <article class="card reveal">
           <div class="icon pink" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10H7z"/><path d="M3 12h4M17 12h4M12 3v4M12 17v4"/><circle cx="12" cy="12" r="1.5"/></svg></div>
           <h3>Adaptive local gateway</h3>
-          <p>Every launch goes through one local gateway. It speaks Anthropic Messages, OpenAI Chat, and OpenAI Responses in both directions, switches models with <code>/model</code>, adapts context and output limits, compacts overflowing history, and records usage.</p>
+          <p>Every launch goes through one local gateway. It speaks Anthropic Messages, OpenAI Chat, OpenAI Responses, and Gemini API in both directions, switches models with <code>/model</code>, keeps freeform tools and built-in web search working, adapts context and output limits, compacts overflowing history, and records usage.</p>
         </article>
 
         <article class="card reveal">
           <div class="icon violet" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 5 3.4 8 8 9 4.6-1 8-4 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/></svg></div>
           <h3>Safe by default</h3>
-          <p>API keys can come from environment variables. Existing Pi, OMP, and OpenCode config is preserved and backed up. Claude Code gets an isolated config so local model pins never hijack your normal setup.</p>
+          <p>API keys can come from environment variables. Existing Pi, OMP, OpenCode, and Agy config is preserved and backed up. Claude Code gets an isolated config so local model pins never hijack your normal setup.</p>
         </article>
 
         <article class="card reveal">
           <div class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 8 4 4-4 4M12 16h7"/></svg></div>
           <h3>One command per agent</h3>
-          <p>Claude Code, Codex, Pi, OMP, OpenCode, Aider, Goose, Qwen Code, and any custom command through <code>hydra run</code>. Common flags and <code>--dry-run</code> work everywhere.</p>
+          <p>Claude Code, Codex, Agy, Pi, OMP, OpenCode, Aider, Goose, Qwen Code, and any custom command through <code>hydra run</code>. Common flags and <code>--dry-run</code> work everywhere.</p>
         </article>
 
         <article class="card reveal">
@@ -222,7 +224,7 @@
               <p>Use any installed client. Add <code>--bypass</code> only for trusted local models and workspaces. Inspect first with <code>--dry-run</code>.</p>
               <div class="code-card">
                 <pre><span class="ps">$</span> hydra claude --bypass
-<span class="cmt"># or codex, pi, omp, opencode, aider, goose, qwen</span>
+<span class="cmt"># or codex, agy, pi, omp, opencode, aider, goose, qwen</span>
 <span class="ps">$</span> hydra pi --provider ollama --model qwen3-coder:30b</pre>
               </div>
             </div>
@@ -262,7 +264,7 @@ export CLAUDE_CODE_MAX_CONTEXT_TOKENS="32768"
       <div class="section-head reveal">
         <div class="kicker">Backends</div>
         <h2>Your stack. Not ours.</h2>
-        <p>Any OpenAI Chat Completions or Anthropic Messages endpoint works. Hydra's gateway exposes all three APIs locally and translates whichever direction your provider is missing.</p>
+        <p>Any OpenAI Chat Completions or Anthropic Messages endpoint works. Hydra's gateway exposes all four APIs locally — Anthropic, OpenAI Chat, OpenAI Responses, and Gemini — and translates whichever direction your provider is missing, including built-in web search.</p>
       </div>
 
       <div class="backend-grid">
@@ -291,14 +293,21 @@ export CLAUDE_CODE_MAX_CONTEXT_TOKENS="32768"
           <span class="tag">Anthropic · auto bridge</span>
           <h3>Claude Code</h3>
           <div class="cmd"><span><span class="ps">$</span> hydra claude --bypass</span></div>
-          <p class="tagline">Anthropic route through the gateway, adaptive context/output env, and isolated config. Works with any provider, and <code>/model</code> switches live.</p>
+          <p class="tagline">Anthropic route through the gateway, adaptive context/output env, isolated config, and emulated server-side <code>WebSearch</code>. Works with any provider, and <code>/model</code> switches live.</p>
         </article>
 
         <article class="card client-card reveal">
           <span class="tag">OpenAI Responses</span>
           <h3>Codex CLI</h3>
           <div class="cmd"><span><span class="ps">$</span> hydra codex</span></div>
-          <p class="tagline">Passes a custom <code>hydra</code> provider and model limits with <code>-c</code>. Does not edit <code>~/.codex/config.toml</code>. The gateway exposes <code>/v1/responses</code> for any provider.</p>
+          <p class="tagline">Generated live model catalog for Codex's <code>/model</code> picker, freeform <code>apply_patch</code> support, and built-in <code>--search</code> web search. Does not edit <code>~/.codex/config.toml</code>.</p>
+        </article>
+
+        <article class="card client-card reveal">
+          <span class="tag">Gemini API compatible</span>
+          <h3>Agy CLI</h3>
+          <div class="cmd"><span><span class="ps">$</span> hydra agy</span></div>
+          <p class="tagline">Google Antigravity CLI through the Gemini-compatible gateway. Every live model and its limits are merged into Agy's settings with one-time backups; user entries stay intact.</p>
         </article>
 
         <article class="card client-card reveal">
@@ -410,18 +419,23 @@ export CLAUDE_CODE_MAX_CONTEXT_TOKENS="32768"
         </details>
         <details class="reveal">
           <summary>My server is OpenAI-only or Anthropic-only. Do all clients still work?</summary>
-          <p>Yes. Every launch starts Hydra's local gateway. It exposes Anthropic Messages, OpenAI Chat Completions, and OpenAI Responses, uses native passthrough when the provider supports that API, and translates the missing direction otherwise. Streaming, tools, results, images, and usage are covered in both directions. For a persistent URL, use <code>hydra gateway</code>.</p>
+          <p>Yes. Every launch starts Hydra's local gateway. It exposes Anthropic Messages, OpenAI Chat Completions, OpenAI Responses, and Gemini API, uses native passthrough when the provider supports that API, and translates the missing direction otherwise. Streaming, tools, freeform tools, built-in web search, results, images, and usage are covered in both directions. For a persistent URL, use <code>hydra gateway</code>.</p>
         </details>
         <details class="reveal">
           <summary>How does <code>/model</code> switching work?</summary>
-          <p>Hydra reads every model from <code>/v1/models</code> into a live catalog. Pi, OMP, and OpenCode get every model with its own limits; Claude Code and Codex can switch with <code>/model &lt;id&gt;</code> or a launch override. Every request resolves the chosen model, adapts context and output limits, compacts when needed, and records counters. Nothing is tied to a hardcoded model list.</p>
+          <p>Hydra reads every model from <code>/v1/models</code> into a live catalog. Pi, OMP, OpenCode, and Agy get every model with its own limits; Codex gets a generated live catalog; Claude Code can switch with <code>/model &lt;id&gt;</code> or a launch override. Every request resolves the chosen model, adapts context and output limits, compacts when needed, and records counters. Nothing is tied to a hardcoded model list.</p>
         </details>
         <details class="reveal">
           <summary>Where can I see token usage and compaction counts?</summary>
           <p>Run <code>hydra usage</code> (or <code>hydra usage --json</code>) for requests, errors, input/output/cached tokens, compactions, per-model totals, and the last request's context utilization. Counters persist in <code>~/.config/hydra/usage.json</code> and update through every gateway request.</p>
         </details>
         <details class="reveal">
-          <p>Codex, Aider, Goose, and Qwen Code launches use environment variables or command-line overrides and touch no files. Pi, OMP, and OpenCode configs are merged, not replaced: unrelated keys and other providers are preserved, and Hydra keeps a one-time <code>.hydra-bak</code> backup. Claude Code gets an isolated config directory under <code>~/.config/hydra/claude</code>, leaving your global <code>~/.claude/settings.json</code> unchanged. <code>--dry-run</code> writes nothing, and normal launches print one clean summary line.</p>
+          <summary>Which files does Hydra touch?</summary>
+          <p>Aider, Goose, and Qwen Code launches use environment variables and touch no files. Codex gets a generated catalog under <code>~/.config/hydra/codex/</code> and never edits <code>~/.codex/config.toml</code>. Pi, OMP, OpenCode, and Agy configs are merged, not replaced: unrelated keys and other providers are preserved, and Hydra keeps a one-time <code>.hydra-bak</code> backup. Claude Code gets an isolated config directory under <code>~/.config/hydra/claude</code>, leaving your global <code>~/.claude/settings.json</code> unchanged. <code>--dry-run</code> writes nothing, and normal launches print one clean summary line.</p>
+        </details>
+        <details class="reveal">
+          <summary>Does web search work with local models?</summary>
+          <p>Yes. Claude Code's server-side <code>WebSearch</code> and Codex's built-in <code>--search</code> are emulated by the gateway with keyless DuckDuckGo results, so they work against any OpenAI or Anthropic-compatible provider. Agy reaches the same gateway through Gemini API compatibility. No search API key or extra plugin is required.</p>
         </details>
         <details class="reveal">
           <summary>Where are my API keys stored?</summary>

@@ -3,7 +3,7 @@
 Copy-paste recipes for common setups. All commands assume Hydra is installed
 and on `PATH`.
 
-## 1. Crucible to Claude Code (and Codex)
+## 1. Crucible to Claude Code (and Codex, Agy)
 
 Crucible's recommended client endpoint is its multi-protocol bridge on port
 8731. It speaks Anthropic Messages, OpenAI Chat Completions, and OpenAI
@@ -15,10 +15,11 @@ hydra test crucible --tools
 hydra claude --bypass
 ```
 
-For Codex (Responses API) or another agent:
+For Codex (Responses API), Agy (Gemini API), or another agent:
 
 ```bash
 hydra codex
+hydra agy
 hydra pi
 hydra opencode --project ~/src/my-app
 ```
@@ -186,10 +187,11 @@ Anthropic base URL:  http://127.0.0.1:8787
 OpenAI base URL:     http://127.0.0.1:11434/v1     (native provider)
 ```
 
-Any client can call `http://127.0.0.1:8787` on any of the three APIs:
-`/v1/messages`, `/v1/chat/completions`, and `/v1/responses`. Hydra translates
-to the provider's native endpoint when needed. The gateway has no
-authentication and binds loopback by default.
+Any client can call `http://127.0.0.1:8787` on any of the four APIs:
+`/v1/messages`, `/v1/chat/completions`, `/v1/responses`, and Gemini
+`/v1beta/models/...`. Hydra translates to the provider's native endpoint when
+needed, including built-in web search. The gateway has no authentication and
+binds loopback by default.
 
 ## 10. OpenAI-only server + Claude Code, step by step
 

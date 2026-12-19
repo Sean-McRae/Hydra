@@ -23,6 +23,7 @@ option, environment variable, and config field.
 | `SHELL` | Shell used by `hydra shell` (default `/bin/bash`) |
 | `<api_key_env>` | Any provider's referenced API key variable |
 | `CLAUDE_CONFIG_DIR` | Existing Claude config directory; disables Claude isolation when set |
+| `GEMINI_API_KEY`, `GOOGLE_GEMINI_BASE_URL`, `GEMINI_MODEL` | Set by `hydra agy` for the Gemini-compatible gateway |
 
 Client launchers also honor the usual variables for their tool if you set them
 before launch: `CLAUDE_CODE_MAX_OUTPUT_TOKENS`, `ANTHROPIC_BASE_URL`,
@@ -165,9 +166,10 @@ Use `hydra claude`, `hydra codex`, `hydra shell`, `hydra run`, or
 ### `hydra gateway [options]` (alias: `serve`)
 
 Runs Hydra's persistent local gateway for one provider. The gateway exposes
-Anthropic Messages, OpenAI Chat Completions, and OpenAI Responses at one stable
-URL. It uses native passthrough when supported and translates the missing
-direction otherwise, including streaming, tools, images, and usage.
+Anthropic Messages, OpenAI Chat Completions, OpenAI Responses, and Gemini API at
+one stable URL. It uses native passthrough when supported and translates the
+missing direction otherwise, including streaming, tools, custom/freeform tools,
+images, built-in web search, and usage.
 
 | Option | Meaning |
 |---|---|
@@ -182,14 +184,18 @@ Endpoints:
 - `GET /health` — status, provider, model, limits, and counters.
 - `GET /stats`, `GET /usage` — session and persistent utilization counters.
 - `GET /v1/models`, `GET /v1/models/{id}` — every live model with its limits.
+- `GET /v1beta/models`, `GET /v1beta/models/{id}` — Gemini model list.
 - `POST /v1/messages` — Anthropic Messages, streaming or non-streaming.
 - `POST /v1/messages/count_tokens` — local token estimate.
 - `POST /v1/chat/completions` — OpenAI Chat, streaming or non-streaming.
 - `POST /v1/responses` — OpenAI Responses, streaming or non-streaming.
+- `POST /v1beta/models/{id}:generateContent` — Gemini generate.
+- `POST /v1beta/models/{id}:streamGenerateContent` — Gemini SSE streaming.
+- `POST /v1beta/models/{id}:countTokens` — Gemini token estimate.
 
 Every request resolves its model against the live catalog. `/model` switching,
 per-model limits, output clamping, automatic compaction, tool-list adaptation,
-and utilization counters apply on every route.
+built-in web-search emulation, and utilization counters apply on every route.
 
 ### `hydra install [--bin-dir DIR]`
 
@@ -207,8 +213,8 @@ Prints `hydra <version>`.
 
 ## Agent launchers
 
-`hydra claude`, `codex`, `pi`, `omp`, `opencode`, `aider`, `goose`, `qwen`,
-`run`, and `shell` share the launch parser:
+`hydra claude`, `codex`, `agy`, `pi`, `omp`, `opencode`, `aider`, `goose`,
+`qwen`, `run`, and `shell` share the launch parser:
 
 ```text
 --provider ID   use this provider for the launch

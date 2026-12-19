@@ -79,7 +79,21 @@ class MockOpenAIServer:
                 if owner.max_tools is not None and isinstance(body.get("tools"), list) and len(body["tools"]) > owner.max_tools:
                     self._send(400, {"error": {"message": f"tools must be a list of at most {owner.max_tools} functions."}})
                     return
-                wants_tool = bool(body.get("tools"))
+                tool_names = [
+                    str(((tool.get("function") or {}).get("name")) or "")
+                    for tool in (body.get("tools") or [])
+                    if isinstance(tool, dict)
+                ]
+                search_name = next((name for name in ("web_search", "hydra_web_search") if name in tool_names), None)
+                has_tool_result = any(
+                    isinstance(m, dict) and m.get("role") == "tool"
+                    for m in (body.get("messages") or [])
+                )
+                wants_tool = bool(body.get("tools")) and bool(tool_names)
+                if search_name and not has_tool_result:
+                    wants_tool = True
+                elif search_name and has_tool_result:
+                    wants_tool = False
                 is_summary = any(
                     isinstance(m, dict)
                     and m.get("role") == "system"
@@ -87,7 +101,31 @@ class MockOpenAIServer:
                     for m in body.get("messages") or []
                 )
                 if not body.get("stream"):
-                    if wants_tool:
+                    if search_name and not has_tool_result:
+                        payload = {
+                            "id": "chatcmpl-search",
+                            "object": "chat.completion",
+                            "model": body.get("model", "mock-model"),
+                            "choices": [
+                                {
+                                    "index": 0,
+                                    "message": {
+                                        "role": "assistant",
+                                        "content": None,
+                                        "tool_calls": [
+                                            {
+                                                "id": "call_search_1",
+                                                "type": "function",
+                                                "function": {"name": search_name, "arguments": '{"query": "hydra search test"}'},
+                                            }
+                                        ],
+                                    },
+                                    "finish_reason": "tool_calls",
+                                }
+                            ],
+                            "usage": {"prompt_tokens": 12, "completion_tokens": 7, "total_tokens": 19},
+                        }
+                    elif wants_tool:
                         payload = {
                             "id": "chatcmpl-tool",
                             "object": "chat.completion",
@@ -112,7 +150,7 @@ class MockOpenAIServer:
                             "usage": {"prompt_tokens": 12, "completion_tokens": 7, "total_tokens": 19},
                         }
                     else:
-                        text = "Compacted summary." if is_summary else "Hello from mock"
+                        text = "Web answer from mock" if search_name and has_tool_result else ("Compacted summary." if is_summary else "Hello from mock")
                         payload = {
                             "id": "chatcmpl-text",
                             "object": "chat.completion",

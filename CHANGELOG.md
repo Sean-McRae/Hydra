@@ -24,17 +24,34 @@ First public release.
   and providers with a tool-count cap receive a trimmed list that keeps core
   coding tools first.
 - Native passthrough plus bidirectional protocol translation: Anthropic
-  Messages, OpenAI Chat Completions, and OpenAI Responses work against either
-  an OpenAI-only or an Anthropic-only provider, including streaming, tools,
-  results, thinking, images, and token counting.
+  Messages, OpenAI Chat Completions, OpenAI Responses, and Gemini API work
+  against either an OpenAI-only or an Anthropic-only provider, including
+  streaming, tools, freeform/custom tools (Codex `apply_patch`), results,
+  thinking, images, and token counting.
+- Gemini API compatibility endpoints (`/v1beta/models`, `:generateContent`,
+  `:streamGenerateContent`, `:countTokens`) for Google Antigravity CLI and
+  other Gemini-compatible tools.
+- Built-in web-search emulation for every CLI: Claude Code's server-side
+  `web_search_20250305` and Codex's Responses `web_search` use keyless
+  DuckDuckGo results through the gateway; `hydra codex` enables `--search` by
+  default.
+- Codex launches generate a live model catalog from the installed Codex's own
+  bundled metadata plus Hydra's per-model limits, removing unknown-model
+  warnings, exposing every live model in Codex's `/model` picker, and keeping
+  the freeform `apply_patch` tool available.
+- Agy CLI adapter (`hydra agy`): merges live models and limits into
+  `~/.gemini/antigravity-cli/settings.json`, preserves user entries, and uses
+  the Gemini-compatible gateway with `GEMINI_API_KEY` and
+  `GOOGLE_GEMINI_BASE_URL`.
 - Persistent utilization counters in `~/.config/hydra/usage.json`, exposed by
   `/stats`, `/usage`, and `hydra usage` (requests, errors, input/output/cached
   tokens, compactions, per-model breakdown, last-request context utilization).
 - `hydra model [ID]` to inspect the live catalog and limits or set the saved
   default model, and `hydra usage [--json] [--reset]`.
-- Client adapters for Claude Code, Codex CLI, Pi, Oh My Pi, OpenCode, Aider,
-  Goose, and Qwen Code, plus `hydra run` and `hydra shell` for any other tool.
-  Pi, OMP, and OpenCode register every live model with its own limits.
+- Client adapters for Claude Code, Codex CLI, Agy CLI, Pi, Oh My Pi, OpenCode,
+  Aider, Goose, and Qwen Code, plus `hydra run` and `hydra shell` for any other
+  tool. Pi, OMP, OpenCode, and Agy register every live model with its own
+  limits; Codex gets a generated live catalog.
 - Claude Code config isolation so local model pins do not change the global
   config.
 - `hydra doctor`, `hydra test`, `hydra models`, `hydra status`, and

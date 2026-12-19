@@ -65,13 +65,15 @@ adaptation, and utilization counters.
 ### Gateway flow
 
 ```text
-Client (Anthropic / OpenAI Chat / OpenAI Responses)
+Client (Anthropic / OpenAI Chat / OpenAI Responses / Gemini)
         |  POST /v1/messages | /v1/chat/completions | /v1/responses
+        |  POST /v1beta/models/{id}:generateContent | :streamGenerateContent | :countTokens
         v
 Hydra gateway (127.0.0.1, ephemeral or --port)
         |  resolve requested model -> live catalog -> limits
         |  compact history if needed -> fit output tokens
         |  trim tool list if the upstream rejects it, then retry once
+        |  emulate built-in web_search tools when present
         v
 upstream provider
         |  native passthrough when the protocol is available
@@ -114,14 +116,24 @@ usage counters updated in ~/.config/hydra/usage.json
 - Models without limit metadata use configurable defaults or safe fallbacks;
   no model list or context size is compiled into request logic.
 
-### `hydra_cli/translate.py`
+### `hydra_cli/translate.py` and `hydra_cli/gemini.py`
 
-Bidirectional translation used only when the provider lacks a protocol:
+Bidirectional translation used when the provider lacks a protocol:
 
 - Anthropic `/v1/messages` <-> OpenAI Chat Completions.
-- OpenAI Responses <-> Anthropic `/v1/messages` for Codex-style clients.
+- OpenAI Responses <-> OpenAI Chat / Anthropic `/v1/messages` for Codex,
+  including freeform/custom tools such as `apply_patch` and tool history.
+- Gemini `generateContent` / `streamGenerateContent` / `countTokens` <->
+  OpenAI Chat / Anthropic, including tool calls and tool results.
 - Streaming SSE translation in both directions.
 - Tool calls, tool results, images, thinking, usage, and stop reasons.
+
+### `hydra_cli/web_search.py`
+
+Keyless DuckDuckGo Lite/HTML search used by the gateway. Claude Code's
+Anthropic server tool `web_search_20250305` and Codex's Responses `web_search`
+tool are emulated server-side with standard result blocks and `web_search_call`
+items, so search works on every provider without extra keys.
 
 ### `hydra_cli/usage.py`
 
@@ -134,8 +146,11 @@ Bidirectional translation used only when the provider lacks a protocol:
 
 One `plan_<client>` function per client. A plan is a command, environment,
 notes, working directory, and metadata. Plans are pure when `write=False`
-(used by `--dry-run`). When `write=True`, Pi, OMP, and OpenCode plans merge
-config files safely and register every live model with its own limits.
+(used by `--dry-run`). When `write=True`, Pi, OMP, OpenCode, and Agy plans merge
+config files safely and register every live model with its own limits. Codex
+receives a generated catalog (`~/.config/hydra/codex/<provider>-models.json`)
+built from the installed Codex's own bundled metadata plus Hydra's live model
+context windows.
 
 `launch_client` resolves the target, starts the gateway, calls the right plan
 function, runs the subprocess, and stops the gateway. Normal launches print one
@@ -149,9 +164,11 @@ A `ThreadingHTTPServer` bound to `127.0.0.1` by default. It exposes:
 - `GET /health`
 - `GET /stats` and `GET /usage`
 - `GET /v1/models` and `GET /v1/models/{id}` with per-model limits
+- `GET /v1beta/models` and `GET /v1beta/models/{id}`
 - `POST /v1/messages` and `POST /v1/messages/count_tokens`
 - `POST /v1/chat/completions`
 - `POST /v1/responses`
+- `POST /v1beta/models/{id}:generateContent`, `:streamGenerateContent`, `:countTokens`
 
 Request handling resolves the model, checks the live catalog, clamps output
 tokens, compacts oversized histories, trims tool lists when the provider returns
@@ -196,8 +213,10 @@ arguments), output helpers, banner, tables, and the interactive home menu.
 | Tool results | `role: "tool"` messages | `tool_result` blocks |
 | Thinking | `thinking` block / reasoning delta | reasoning content / delta |
 | Tools and choice | `tools[].function` | `tools[].input_schema` |
+| Custom/freeform tools | function with `input` string | `custom_tool_call` / `tool_use` round-trip |
+| Built-in web search | emulated with DuckDuckGo results | emulated with DuckDuckGo results |
 | Usage and stop reason | mapped fields | mapped fields |
-| Streaming | Anthropic SSE -> OpenAI chunks | OpenAI chunks / Responses events -> Anthropic SSE |
+| Streaming | Anthropic SSE -> OpenAI chunks | OpenAI chunks / Responses / Gemini events -> Anthropic SSE |
 
 If an upstream claims streaming but returns plain JSON, the gateway converts the
 complete response into a terminated SSE stream.
@@ -235,9 +254,9 @@ apply at the provider.
 - **Secrets:** config is mode `600`. Secret headers are never printed in
   `--dry-run`; `hydra env --redact` hides them. `hydra env` without redaction
   prints real values for `eval`.
-- **Existing config files:** Pi, OMP, and OpenCode edits merge into the parsed
-  document, preserve unrelated keys, make a one-time `.hydra-bak` backup, and
-  abort if the file cannot be parsed.
+- **Existing config files:** Pi, OMP, OpenCode, and Agy edits merge into the
+  parsed document, preserve unrelated keys, make a one-time `.hydra-bak`
+  backup, and abort if the file cannot be parsed.
 - **Claude Code:** an isolated config directory prevents a local model pin from
   changing the user's global `claude` settings.
 - **Bypass:** never enabled implicitly. `--bypass` is the user's explicit choice.
@@ -268,8 +287,11 @@ apply at the provider.
   limits, output clamping, OpenAI/Anthropic/Responses routing in both
   directions, streaming, compaction, tool-list adaptation, context-full errors,
   persistent counters, and CLI `model`/`usage` commands.
-- `tests/test_clients.py`: every adapter plan, all-model registration, config
-  merging, backup files, Claude config isolation, auth styles, bypass flags.
+- `tests/test_features.py`: Gemini routes and conversion, Anthropic/Codex
+  server-side web-search emulation, and custom/freeform tool translation.
+- `tests/test_clients.py`: every adapter plan including Agy, Codex catalog
+  generation, all-model registration, config merging, backup files, Claude
+  config isolation, auth styles, bypass flags.
 - `tests/test_cli.py`: subprocess tests through the real `hydra` executable:
   add, models, providers, test with tools, use/remove, dry runs, `run` with a
   working gateway, env exports, doctor, completion, install.

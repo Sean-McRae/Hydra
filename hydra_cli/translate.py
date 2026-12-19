@@ -215,6 +215,37 @@ def openai_to_anthropic_request(body: Dict[str, Any], provider: Dict[str, Any]) 
     return req
 
 
+def responses_custom_tool_names(body: Dict[str, Any]) -> set:
+    """Names of Responses custom/freeform tools (for example Codex apply_patch)."""
+    names = set()
+    for tool in body.get("tools") or []:
+        if isinstance(tool, dict) and str(tool.get("type") or "") == "custom":
+            name = tool.get("name") or (tool.get("function") or {}).get("name")
+            if name:
+                names.add(str(name))
+    return names
+
+
+def _custom_call_input(arguments: Any) -> str:
+    """Extract the raw string input for a custom/freeform tool call."""
+    if isinstance(arguments, dict):
+        raw = arguments.get("input")
+        if isinstance(raw, str):
+            return raw
+        return json.dumps(arguments, ensure_ascii=False)
+    if isinstance(arguments, str):
+        try:
+            parsed = json.loads(arguments)
+        except Exception:
+            return arguments
+        if isinstance(parsed, dict) and isinstance(parsed.get("input"), str):
+            return parsed["input"]
+        if isinstance(parsed, str):
+            return parsed
+        return arguments
+    return ""
+
+
 def responses_to_openai_chat(body: Dict[str, Any]) -> Dict[str, Any]:
     """Convert an OpenAI Responses request into an OpenAI chat request."""
     messages: List[Dict[str, Any]] = []
@@ -233,13 +264,17 @@ def responses_to_openai_chat(body: Dict[str, Any]) -> Dict[str, Any]:
             if not isinstance(item, dict):
                 continue
             itype = item.get("type")
-            if itype == "function_call":
+            if itype in ("function_call", "custom_tool_call"):
+                if itype == "custom_tool_call":
+                    arguments = json.dumps({"input": _custom_call_input(item.get("input"))}, ensure_ascii=False)
+                else:
+                    arguments = item.get("arguments") if isinstance(item.get("arguments"), str) else json.dumps(item.get("arguments") or {}, ensure_ascii=False)
                 call = {
                     "id": str(item.get("call_id") or item.get("id") or f"call_{uuid.uuid4().hex[:16]}"),
                     "type": "function",
                     "function": {
                         "name": str(item.get("name") or "tool"),
-                        "arguments": item.get("arguments") if isinstance(item.get("arguments"), str) else json.dumps(item.get("arguments") or {}, ensure_ascii=False),
+                        "arguments": arguments,
                     },
                 }
                 if messages and messages[-1].get("role") == "assistant" and messages[-1].get("tool_calls"):
@@ -247,7 +282,7 @@ def responses_to_openai_chat(body: Dict[str, Any]) -> Dict[str, Any]:
                 else:
                     messages.append({"role": "assistant", "content": None, "tool_calls": [call]})
                 continue
-            if itype == "function_call_output":
+            if itype in ("function_call_output", "custom_tool_call_output"):
                 output = item.get("output")
                 if not isinstance(output, str):
                     output = _text_from_content(output) or json.dumps(output, ensure_ascii=False)
@@ -294,9 +329,22 @@ def responses_to_openai_chat(body: Dict[str, Any]) -> Dict[str, Any]:
         name = fn.get("name")
         if not name:
             continue
-        entry: Dict[str, Any] = {"name": str(name), "parameters": fn.get("parameters") or {"type": "object", "properties": {}}}
-        if fn.get("description"):
-            entry["description"] = str(fn["description"])
+        if ttype == "custom":
+            # Responses freeform tools (Codex apply_patch) take one raw string.
+            # Expose that as a normal function with an `input` string field so
+            # every OpenAI/Anthropic chat backend can call it.
+            parameters = {
+                "type": "object",
+                "properties": {"input": {"type": "string", "description": "Complete raw input for this tool."}},
+                "required": ["input"],
+            }
+            description = str(fn.get("description") or "")
+            description = (description + "\n\nProvide the complete raw tool input in the `input` string field.").strip()
+            entry: Dict[str, Any] = {"name": str(name), "parameters": parameters, "description": description}
+        else:
+            entry = {"name": str(name), "parameters": fn.get("parameters") or {"type": "object", "properties": {}}}
+            if fn.get("description"):
+                entry["description"] = str(fn["description"])
         tools.append({"type": "function", "function": entry})
 
     chat: Dict[str, Any] = {
@@ -530,6 +578,7 @@ def openai_chat_to_responses_response(
     model: str,
     extra_items: Optional[List[Dict[str, Any]]] = None,
     usage_override: Optional[Dict[str, int]] = None,
+    custom_tools: Optional[set] = None,
 ) -> Dict[str, Any]:
     """Convert an OpenAI Chat Completions response into a Responses object."""
     response_id = f"resp_{uuid.uuid4().hex[:24]}"
@@ -568,16 +617,30 @@ def openai_chat_to_responses_response(
         args = fn.get("arguments")
         if not isinstance(args, str):
             args = json.dumps(args or {}, ensure_ascii=False)
-        tool_items.append(
-            {
-                "id": f"fc_{uuid.uuid4().hex[:24]}",
-                "type": "function_call",
-                "status": "completed",
-                "arguments": args,
-                "call_id": str(call.get("id") or f"call_{uuid.uuid4().hex[:20]}"),
-                "name": str(fn.get("name") or "tool"),
-            }
-        )
+        call_name = str(fn.get("name") or "tool")
+        call_id = str(call.get("id") or f"call_{uuid.uuid4().hex[:20]}")
+        if custom_tools and call_name in custom_tools:
+            tool_items.append(
+                {
+                    "id": f"ctc_{uuid.uuid4().hex[:24]}",
+                    "type": "custom_tool_call",
+                    "status": "completed",
+                    "call_id": call_id,
+                    "name": call_name,
+                    "input": _custom_call_input(args),
+                }
+            )
+        else:
+            tool_items.append(
+                {
+                    "id": f"fc_{uuid.uuid4().hex[:24]}",
+                    "type": "function_call",
+                    "status": "completed",
+                    "arguments": args,
+                    "call_id": call_id,
+                    "name": call_name,
+                }
+            )
     if text or not tool_items:
         output.append(
             {
@@ -623,7 +686,7 @@ def _responses_base(model: str, response_id: str, status: str, output: List[Dict
     }
 
 
-def anthropic_to_responses_response(payload: Dict[str, Any], model: str) -> Dict[str, Any]:
+def anthropic_to_responses_response(payload: Dict[str, Any], model: str, custom_tools: Optional[set] = None) -> Dict[str, Any]:
     response_id = f"resp_{uuid.uuid4().hex[:24]}"
     output: List[Dict[str, Any]] = []
     text_parts: List[str] = []
@@ -639,16 +702,30 @@ def anthropic_to_responses_response(payload: Dict[str, Any], model: str) -> Dict
             text_parts.append(str(block.get("text") or ""))
         elif btype == "tool_use":
             tool_id = str(block.get("id") or f"toolu_{uuid.uuid4().hex[:20]}")
-            tool_items.append(
-                {
-                    "id": f"fc_{uuid.uuid4().hex[:24]}",
-                    "type": "function_call",
-                    "status": "completed",
-                    "arguments": json.dumps(block.get("input") or {}, ensure_ascii=False),
-                    "call_id": tool_id,
-                    "name": str(block.get("name") or "tool"),
-                }
-            )
+            tool_name = str(block.get("name") or "tool")
+            tool_input = block.get("input") or {}
+            if custom_tools and tool_name in custom_tools:
+                tool_items.append(
+                    {
+                        "id": f"ctc_{uuid.uuid4().hex[:24]}",
+                        "type": "custom_tool_call",
+                        "status": "completed",
+                        "call_id": tool_id,
+                        "name": tool_name,
+                        "input": _custom_call_input(tool_input),
+                    }
+                )
+            else:
+                tool_items.append(
+                    {
+                        "id": f"fc_{uuid.uuid4().hex[:24]}",
+                        "type": "function_call",
+                        "status": "completed",
+                        "arguments": json.dumps(tool_input, ensure_ascii=False),
+                        "call_id": tool_id,
+                        "name": tool_name,
+                    }
+                )
     if reasoning_parts:
         output.append(
             {
@@ -686,16 +763,28 @@ def emit_responses_as_stream(wfile: Any, response: Dict[str, Any]) -> None:
     base["usage"] = None
     _emit_sse_event(wfile, "response.created", {"type": "response.created", "response": base})
     for index, item in enumerate(response.get("output") or []):
-        _emit_sse_event(wfile, "response.output_item.added", {"type": "response.output_item.added", "output_index": index, "item": item})
+        if item.get("type") == "custom_tool_call":
+            raw_input = str(item.get("input") or "")
+            added_item = {**item, "status": "in_progress", "input": ""}
+            _emit_sse_event(wfile, "response.output_item.added", {"type": "response.output_item.added", "output_index": index, "item": added_item})
+            _emit_sse_event(wfile, "response.custom_tool_call_input.delta", {"type": "response.custom_tool_call_input.delta", "item_id": item.get("id"), "output_index": index, "delta": raw_input})
+            _emit_sse_event(wfile, "response.custom_tool_call_input.done", {"type": "response.custom_tool_call_input.done", "item_id": item.get("id"), "output_index": index, "input": raw_input})
+        elif item.get("type") == "web_search_call":
+            # Codex renders one search line per item event; emit only added so
+            # the transcript stays clean without duplicate query lines.
+            _emit_sse_event(wfile, "response.output_item.added", {"type": "response.output_item.added", "output_index": index, "item": item})
+        else:
+            _emit_sse_event(wfile, "response.output_item.added", {"type": "response.output_item.added", "output_index": index, "item": item})
         if item.get("type") == "message":
             for content_index, part in enumerate(item.get("content") or []):
                 if part.get("type") == "output_text":
                     _emit_sse_event(wfile, "response.output_text.delta", {"type": "response.output_text.delta", "item_id": item.get("id"), "output_index": index, "content_index": content_index, "delta": part.get("text") or ""})
-        _emit_sse_event(wfile, "response.output_item.done", {"type": "response.output_item.done", "output_index": index, "item": item})
+        if item.get("type") != "web_search_call":
+            _emit_sse_event(wfile, "response.output_item.done", {"type": "response.output_item.done", "output_index": index, "item": item})
     _emit_sse_event(wfile, "response.completed", {"type": "response.completed", "response": response})
 
 
-def stream_anthropic_to_responses(lines: Iterable[bytes], wfile: Any, model: str) -> Dict[str, int]:
+def stream_anthropic_to_responses(lines: Iterable[bytes], wfile: Any, model: str, custom_tools: Optional[set] = None) -> Dict[str, int]:
     """Translate an Anthropic SSE stream into OpenAI Responses SSE events."""
     response_id = f"resp_{uuid.uuid4().hex[:24]}"
     usage = {"input_tokens": 0, "output_tokens": 0, "cached_tokens": 0}
@@ -740,15 +829,27 @@ def stream_anthropic_to_responses(lines: Iterable[bytes], wfile: Any, model: str
         state = tool_states.pop(block_index, None)
         if not state:
             return
-        item = {
-            "id": state["id"],
-            "type": "function_call",
-            "status": "completed",
-            "arguments": "".join(state["args"]),
-            "call_id": state["call_id"],
-            "name": state["name"],
-        }
-        _emit_sse_event(wfile, "response.function_call_arguments.done", {"type": "response.function_call_arguments.done", "item_id": item["id"], "output_index": state["output_index"], "name": item["name"], "arguments": item["arguments"]})
+        raw_args = "".join(state["args"])
+        if custom_tools and state["name"] in custom_tools:
+            item = {
+                "id": state["id"],
+                "type": "custom_tool_call",
+                "status": "completed",
+                "call_id": state["call_id"],
+                "name": state["name"],
+                "input": _custom_call_input(raw_args),
+            }
+            _emit_sse_event(wfile, "response.custom_tool_call_input.done", {"type": "response.custom_tool_call_input.done", "item_id": item["id"], "output_index": state["output_index"], "input": item["input"]})
+        else:
+            item = {
+                "id": state["id"],
+                "type": "function_call",
+                "status": "completed",
+                "arguments": raw_args,
+                "call_id": state["call_id"],
+                "name": state["name"],
+            }
+            _emit_sse_event(wfile, "response.function_call_arguments.done", {"type": "response.function_call_arguments.done", "item_id": item["id"], "output_index": state["output_index"], "name": item["name"], "arguments": item["arguments"]})
         _emit_sse_event(wfile, "response.output_item.done", {"type": "response.output_item.done", "output_index": state["output_index"], "item": item})
         output.append(item)
 
@@ -813,11 +914,15 @@ def stream_anthropic_to_responses(lines: Iterable[bytes], wfile: Any, model: str
                 close_text()
                 idx = output_index
                 output_index += 1
-                item_id = f"fc_{uuid.uuid4().hex[:24]}"
+                is_custom = bool(custom_tools and str(block.get("name") or "tool") in custom_tools)
+                item_id = f"{'ctc' if is_custom else 'fc'}_{uuid.uuid4().hex[:24]}"
                 call_id = str(block.get("id") or f"toolu_{uuid.uuid4().hex[:20]}")
                 name = str(block.get("name") or "tool")
-                tool_states[block_index] = {"id": item_id, "output_index": idx, "call_id": call_id, "name": name, "args": []}
-                added_item = {"id": item_id, "type": "function_call", "status": "in_progress", "arguments": "", "call_id": call_id, "name": name}
+                tool_states[block_index] = {"id": item_id, "output_index": idx, "call_id": call_id, "name": name, "args": [], "custom": is_custom}
+                if is_custom:
+                    added_item = {"id": item_id, "type": "custom_tool_call", "status": "in_progress", "input": "", "call_id": call_id, "name": name}
+                else:
+                    added_item = {"id": item_id, "type": "function_call", "status": "in_progress", "arguments": "", "call_id": call_id, "name": name}
                 _emit_sse_event(wfile, "response.output_item.added", {"type": "response.output_item.added", "output_index": idx, "item": added_item})
         elif etype == "content_block_delta":
             ensure_created()
@@ -846,7 +951,10 @@ def stream_anthropic_to_responses(lines: Iterable[bytes], wfile: Any, model: str
                 if state:
                     partial = str(delta["partial_json"])
                     state["args"].append(partial)
-                    _emit_sse_event(wfile, "response.function_call_arguments.delta", {"type": "response.function_call_arguments.delta", "item_id": state["id"], "output_index": state["output_index"], "delta": partial})
+                    if state.get("custom"):
+                        _emit_sse_event(wfile, "response.custom_tool_call_input.delta", {"type": "response.custom_tool_call_input.delta", "item_id": state["id"], "output_index": state["output_index"], "delta": partial})
+                    else:
+                        _emit_sse_event(wfile, "response.function_call_arguments.delta", {"type": "response.function_call_arguments.delta", "item_id": state["id"], "output_index": state["output_index"], "delta": partial})
         elif etype == "content_block_stop":
             block_index = int(event.get("index") or 0)
             if block_index in tool_states:

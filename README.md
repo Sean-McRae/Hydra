@@ -7,15 +7,16 @@
 [![License: MIT](assets/brand/badge-license.svg)](LICENSE)
 [![Python 3.9+](assets/brand/badge-python.svg)](#requirements)
 [![Providers: any endpoint](assets/brand/badge-providers.svg)](#supported-backends)
-[![Clients: 8+ agents](assets/brand/badge-clients.svg)](#supported-clients)
+[![Clients: 9 agents](assets/brand/badge-clients.svg)](#supported-clients)
 
 **One command connects every local LLM to every coding agent.**
 
 Hydra discovers your model servers, keeps one clean provider config, and launches
-Claude Code, Codex, Pi, Oh My Pi, OpenCode, Aider, Goose, Qwen Code, or your own
-script against the model you chose. Every launch goes through Hydra's local
+Claude Code, Codex, Agy, Pi, Oh My Pi, OpenCode, Aider, Goose, Qwen Code, or your
+own script against the model you chose. Every launch goes through Hydra's local
 gateway: `/model` inside the CLI lists the provider's live models, adapts
-context and output limits, compacts overflowing history, and records usage.
+context and output limits, compacts overflowing history, keeps tools and
+built-in web search working, and records usage.
 
 [Quick start](#quick-start) · [Backends](#supported-backends) · [Clients](#supported-clients) · [Docs](docs/) · [Demo](#demo) · [Troubleshooting](docs/troubleshooting.md)
 
@@ -35,11 +36,17 @@ JSON config.
   Completions or Anthropic Messages.
 - **Client-agnostic.** One provider config drives every agent CLI. Use Claude
   Code today, Pi tomorrow, and your own tool through `hydra run`.
-- **Protocol adaptive in both directions.** Hydra's gateway exposes Anthropic
-  `/v1/messages`, OpenAI `/v1/chat/completions`, and OpenAI `/v1/responses` for
-  any provider. It uses native passthrough when available and translates the
-  missing direction automatically, including streaming, tools, results,
-  thinking, images, and token counting.
+- **Protocol adaptive in every direction.** Hydra's gateway exposes Anthropic
+  `/v1/messages`, OpenAI `/v1/chat/completions`, OpenAI `/v1/responses`, and
+  Gemini `/v1beta/models/...:generateContent` for any provider. It uses native
+  passthrough when available and translates the missing direction
+  automatically, including streaming, tools, freeform tools (Codex
+  `apply_patch`), results, thinking, images, and token counting.
+- **No capability loss — web search included.** Claude Code's server-side
+  `web_search` and Codex's built-in `web_search` are emulated by the gateway
+  with keyless DuckDuckGo results, so search works against any local or remote
+  model server. Agy gets the same live models and tools through Gemini API
+  compatibility.
 - **Live model catalog.** Hydra reads every model from `/v1/models` and keeps
   per-model limits. `/model` inside a launched CLI switches models on the fly;
   requests then clamp output tokens, compact overflowing history, and update
@@ -147,6 +154,7 @@ Testing Crucible
 ```bash
 hydra claude          # Claude Code
 hydra codex           # Codex CLI
+hydra agy             # Agy CLI (Google Antigravity)
 hydra pi              # Pi
 hydra omp             # Oh My Pi
 hydra opencode        # OpenCode
@@ -190,8 +198,8 @@ hydra usage                 # requests, tokens, compactions, context utilization
 
 Hydra works with any endpoint that exposes **OpenAI Chat Completions**
 (`/v1/chat/completions`) or **Anthropic Messages** (`/v1/messages`). The
-gateway always exposes Anthropic, OpenAI Chat, and OpenAI Responses on the
-local side, and translates whichever direction the upstream is missing.
+gateway always exposes Anthropic, OpenAI Chat, OpenAI Responses, and Gemini API
+on the local side, and translates whichever direction the upstream is missing.
 
 | Backend | Default endpoint | Protocol | Notes |
 |---|---|---|---|
@@ -211,9 +219,10 @@ Discovery is a convenience, not a limit. If a server runs on a non-standard port
 or another host, add it directly with `hydra add`.
 
 > **Mixed protocols?** You do not need a separate proxy. `hydra claude`,
-> `hydra codex`, and every other launcher start Hydra's gateway on `127.0.0.1`
-> automatically. For a persistent URL, run `hydra gateway --port 8787`; it serves
-> Anthropic, OpenAI Chat, OpenAI Responses, `/v1/models`, `/health`, and `/stats`.
+> `hydra codex`, `hydra agy`, and every other launcher start Hydra's gateway on
+> `127.0.0.1` automatically. For a persistent URL, run
+> `hydra gateway --port 8787`; it serves Anthropic, OpenAI Chat, OpenAI
+> Responses, Gemini API, `/v1/models`, `/health`, and `/stats`.
 
 See [docs/backends.md](docs/backends.md) for recipes and protocol details.
 
@@ -221,8 +230,9 @@ See [docs/backends.md](docs/backends.md) for recipes and protocol details.
 
 | Client | Command | How Hydra connects it | Bypass flag |
 |---|---|---|---|
-| **Claude Code** | `hydra claude` | Gateway Anthropic URL, adaptive context/output env, isolated config directory. | `--permission-mode bypassPermissions` |
-| **Codex CLI** | `hydra codex` | Gateway Responses URL, per-launch `-c` limits, custom `hydra` provider. | `--dangerously-bypass-approvals-and-sandbox` |
+| **Claude Code** | `hydra claude` | Gateway Anthropic URL, adaptive context/output env, isolated config directory, emulated server-side web search. | `--permission-mode bypassPermissions` |
+| **Codex CLI** | `hydra codex` | Gateway Responses URL, generated live model catalog for `/model` and `apply_patch`, `--search` web search, custom `hydra` provider. | `--dangerously-bypass-approvals-and-sandbox` |
+| **Agy CLI** | `hydra agy` | Gemini API compatibility at the gateway; merges live models into `~/.gemini/antigravity-cli/settings.json`. | `--dangerously-skip-permissions` |
 | **Pi** | `hydra pi` | Registers every live model under `hydra-<provider>` in `~/.pi/agent/models.json`; gateway base URL. | `--approve` |
 | **Oh My Pi (omp)** | `hydra omp` | Merges every live model into `~/.omp/agent/models.yml`; pins subagent roles. | `--approval-mode yolo` |
 | **OpenCode** | `hydra opencode` | Merges every live model and limits into the project's `opencode.json`; launches in `--project DIR`. | Permission allow block |
@@ -262,7 +272,7 @@ Client-specific details and the exact files Hydra touches are in
 | `hydra doctor [--full]` | Check Python, config, provider, models, and installed CLIs |
 | `hydra status [--offline]` | Show active provider, endpoint, model, limits, and CLI availability |
 | `hydra env [--provider ID] [--redact]` | Print shell exports for the active provider |
-| `hydra gateway [--port 8787]` | Run a persistent gateway with Anthropic, OpenAI Chat, and Responses APIs |
+| `hydra gateway [--port 8787]` | Run a persistent gateway with Anthropic, OpenAI Chat, OpenAI Responses, and Gemini APIs |
 | `hydra completion bash\|zsh\|fish` | Print a shell completion script |
 | `hydra install [--bin-dir DIR]` | Link `hydra` into `~/.local/bin` |
 | `hydra version` | Print the version |
@@ -367,13 +377,15 @@ hydra/
 │   ├── config.py             config, URL rules, HTTP helpers, model parsing
 │   ├── discovery.py          port catalog, presets, auto-add
 │   ├── catalog.py            live model catalog, per-model limits, resolution, cache
-│   ├── bridge.py             unified gateway: routing, limits, compaction, counters
+│   ├── bridge.py             unified gateway: routing, limits, compaction, counters, web search
 │   ├── translate.py          bidirectional Anthropic <-> OpenAI Chat/Responses translation
+│   ├── gemini.py             Gemini API <-> OpenAI/Anthropic translation and streaming
+│   ├── web_search.py         keyless DuckDuckGo search for emulated server tools
 │   ├── usage.py              persistent utilization counters with file locking
 │   ├── clients.py            adapters for agents, run, shell
 │   ├── health.py             test and doctor checks
 │   └── ui.py                 terminal presentation
-├── tests/                    56 unit and integration tests, mock model server
+├── tests/                    65 unit and integration tests, mock model server
 ├── demo/                     self-contained demo
 ├── examples/                 full example config
 ├── assets/brand/             SVG mark, logo, banner, badges, architecture, social
@@ -384,17 +396,22 @@ hydra/
 
 ## Verification status
 
-Hydra 0.1.0 was tested on Linux with Python 3.13. The automated suite has 56
+Hydra 0.1.0 was tested on Linux with Python 3.13. The automated suite has 65
 tests, including live gateway checks for model switching, output clamping,
-automatic compaction, tool-list adaptation, persistent counters, Anthropic
-native passthrough, and OpenAI Chat/Responses translation in both directions.
+automatic compaction, tool-list adaptation, persistent counters, Gemini API
+conversion and streaming, Anthropic server-side web-search emulation, Codex
+Responses web-search loops, custom/freeform tool translation, Anthropic native
+passthrough, and OpenAI Chat/Responses translation in both directions.
 
 Live checks against Crucible on `127.0.0.1:8731` passed for `hydra test --tools`,
-Claude Code, Pi, OpenCode, and Codex in non-interactive mode. Interactive
-`/model` switching was verified in Pi and Claude Code against a multi-model
-OpenAI-compatible server: the model changed, context and output limits adapted,
-and utilization counters updated. Other servers and client versions may differ;
-report issues with the exact provider and client versions.
+Claude Code (including built-in WebSearch), Codex CLI in interactive and
+non-interactive mode (including `--search` and `apply_patch`), Agy CLI in
+interactive and non-interactive mode (including live tool calls), Pi, and
+OpenCode. Interactive `/model` switching was verified in Pi and Claude Code
+against a multi-model OpenAI-compatible server: the model changed, context and
+output limits adapted, and utilization counters updated. Other servers and
+client versions may differ; report issues with the exact provider and client
+versions.
 
 ## License
 

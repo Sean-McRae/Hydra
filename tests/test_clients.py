@@ -4,12 +4,13 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from hydra_cli.clients import LaunchOptions, plan_aider, plan_claude, plan_codex, plan_goose, plan_omp, plan_opencode, plan_pi, plan_qwen
+from hydra_cli.clients import LaunchOptions, plan_agy, plan_aider, plan_claude, plan_codex, plan_goose, plan_omp, plan_opencode, plan_pi, plan_qwen
 
 
 class ClientPlanTests(unittest.TestCase):
@@ -196,6 +197,98 @@ class ClientPlanTests(unittest.TestCase):
         omp = json.loads((self.home / ".omp" / "agent" / "models.yml").read_text())
         omp_entries = {m["id"]: m for m in omp["providers"]["hydra-mock"]["models"]}
         self.assertEqual(omp_entries["mock-small-ctx"]["maxTokens"], 128)
+
+    def test_agy_plan_writes_settings_and_preserves_user_entries(self):
+        cfg = self.home / ".gemini" / "antigravity-cli" / "settings.json"
+        cfg.parent.mkdir(parents=True)
+        cfg.write_text(
+            json.dumps(
+                {
+                    "theme": "dark",
+                    "customModelsConfig": {
+                        "customModels": {
+                            "mine": {"modelName": "x"},
+                            "hydra:old-model": {"modelName": "old"},
+                        }
+                    },
+                }
+            )
+        )
+        gateway = {
+            **self.provider,
+            "protocol": "both",
+            "_gateway_url": "http://127.0.0.1:8787",
+            "_catalog": [
+                {"id": "mock-model", "context": 32768, "max_output": 4096},
+                {"id": "mock-small-ctx", "context": 1200, "max_output": 128},
+            ],
+        }
+        plan = plan_agy(gateway, "mock", LaunchOptions(bypass=True, project=str(self.project)), "mock-model", "mock-small-ctx", write=True)
+        self.assertEqual(plan.cmd[:3], ["agy", "--model", "mock-model"])
+        self.assertIn("--dangerously-skip-permissions", plan.cmd)
+        self.assertEqual(plan.cwd, str(self.project.resolve()))
+        self.assertEqual(plan.env["GEMINI_API_KEY"], "super-secret")
+        self.assertEqual(plan.env["GOOGLE_GEMINI_BASE_URL"], "http://127.0.0.1:8787")
+        self.assertEqual(plan.env["GEMINI_MODEL"], "mock-model")
+        self.assertTrue(plan.writes_config)
+        data = json.loads(cfg.read_text())
+        self.assertEqual(data["theme"], "dark")
+        self.assertEqual(data["modelProvider"], "gemini")
+        self.assertEqual(data["model"], "mock-model")
+        custom = data["customModelsConfig"]["customModels"]
+        self.assertIn("mine", custom)
+        self.assertNotIn("hydra:old-model", custom)
+        self.assertEqual(custom["hydra:mock-model"]["modelName"], "gemini-api://mock-model")
+        self.assertEqual(custom["hydra:mock-model"]["maxTokens"], 32768)
+        self.assertEqual(custom["hydra:mock-small-ctx"]["maxOutputTokens"], 128)
+        self.assertEqual(custom["hydra:mock-small-ctx"]["label"], "mock-small-ctx")
+
+    def test_codex_catalog_uses_live_models_and_limits(self):
+        gateway = {
+            **self.provider,
+            "protocol": "both",
+            "_gateway_url": "http://127.0.0.1:8787",
+            "_catalog": [
+                {"id": "mock-model", "context": 32768, "max_output": 4096},
+                {"id": "mock-small-ctx", "context": 1200, "max_output": 128},
+            ],
+        }
+        bundled = {
+            "models": [
+                {
+                    "slug": "template-official",
+                    "display_name": "Template",
+                    "description": "template",
+                    "apply_patch_tool_type": "freeform",
+                    "use_responses_lite": False,
+                    "tool_mode": None,
+                    "context_window": 999999,
+                    "max_context_window": 999999,
+                    "model_messages": {},
+                    "base_instructions": "helper",
+                }
+            ]
+        }
+        completed = mock.Mock(returncode=0, stdout=json.dumps(bundled), stderr="")
+        with mock.patch("hydra_cli.clients.shutil.which", return_value="/usr/bin/codex"), mock.patch(
+            "hydra_cli.clients.subprocess.run", return_value=completed
+        ) as run:
+            plan = plan_codex(gateway, "mock", LaunchOptions(passthrough=["exec", "hi"]), "mock-model", "mock-small-ctx", write=True)
+        run.assert_called_once()
+        self.assertIn("--search", plan.cmd)
+        self.assertTrue(any(str(arg).startswith("model_catalog_json=") for arg in plan.cmd))
+        self.assertFalse(any(str(arg).startswith("model_context_window=") for arg in plan.cmd))
+        catalog_arg = next(arg for arg in plan.cmd if str(arg).startswith("model_catalog_json="))
+        catalog_path = Path(json.loads(catalog_arg.split("=", 1)[1]))
+        self.assertTrue(catalog_path.exists())
+        models = json.loads(catalog_path.read_text())["models"]
+        by_slug = {m["slug"]: m for m in models}
+        self.assertTrue({"mock-model", "mock-small-ctx"}.issubset(set(by_slug)))
+        self.assertEqual(by_slug["mock-model"]["slug"], "mock-model")
+        self.assertEqual(by_slug["mock-model"]["context_window"], 32768)
+        self.assertEqual(by_slug["mock-small-ctx"]["max_context_window"], 1200)
+        self.assertEqual(by_slug["mock-model"]["apply_patch_tool_type"], "freeform")
+        self.assertFalse(by_slug["mock-model"]["use_responses_lite"])
 
 
 if __name__ == "__main__":

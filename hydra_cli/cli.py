@@ -58,6 +58,7 @@ COMMANDS = [
     "status",
     "claude",
     "codex",
+    "agy",
     "pi",
     "omp",
     "opencode",
@@ -92,13 +93,14 @@ def print_help() -> None:
   hydra doctor [--full]              Check Python, config, provider, and installed CLIs
   hydra status                       Show the active provider, models, usage, and CLIs
   hydra env [--provider ID]          Print shell exports for the active provider
-  hydra gateway [--port 8787]        Run the Hydra gateway (Anthropic + OpenAI + Responses)
+  hydra gateway [--port 8787]        Run the Hydra gateway (Anthropic + OpenAI + Responses + Gemini)
   hydra install [--bin-dir DIR]      Link the hydra command into ~/.local/bin
   hydra version                      Print the version
 
 Agents:
   hydra claude [options] [-- args]   Launch Claude Code
   hydra codex  [options] [-- args]   Launch Codex CLI (OpenAI Responses API)
+  hydra agy    [options] [-- args]   Launch Agy CLI (Gemini API)
   hydra pi     [options] [-- args]   Launch Pi
   hydra omp    [options] [-- args]   Launch Oh My Pi
   hydra opencode [options] [-- args] Launch OpenCode
@@ -120,7 +122,8 @@ Agent options:
 Every agent launch starts the Hydra gateway. Inside the CLI, `/model` lists the
 provider's live models with their own context and output limits. Requests adapt
 automatically when a model changes, clamp output tokens, compact overflowing
-history, and add to the utilization counters (`hydra usage`).
+history, keep tools and built-in web search working, and add to the utilization
+counters (`hydra usage`).
 
 Add options:
   --url URL              Endpoint root (for example http://127.0.0.1:11434)
@@ -555,7 +558,7 @@ def cmd_add(args: Sequence[str]) -> int:
     if cfg.get("active") == pid:
         print()
         print("  Next:  " + ui.cyan(f"hydra test {pid} --tools"))
-        print("         " + ui.cyan("hydra claude --bypass") + "   (or codex, pi, omp, opencode, aider, goose, qwen)")
+        print("         " + ui.cyan("hydra claude --bypass") + "   (or codex, agy, pi, omp, opencode, aider, goose, qwen)")
     return 0
 
 
@@ -718,7 +721,7 @@ def cmd_init(args: Sequence[str]) -> int:
         print("    " + ui.cyan("hydra add ollama") + "        # if Ollama is on :11434")
         print("    " + ui.cyan("hydra add crucible --url http://127.0.0.1:8731"))
         print("    " + ui.cyan("hydra add my-vllm --url http://127.0.0.1:8000/v1 --model MODEL --api-key-env VLLM_API_KEY"))
-        print("  Then run " + ui.cyan("hydra claude") + " (or pi, omp, codex, opencode, aider, goose, qwen).")
+        print("  Then run " + ui.cyan("hydra claude") + " (or codex, agy, pi, omp, opencode, aider, goose, qwen).")
     return 0
 
 
@@ -1116,7 +1119,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             return cmd_launch(first, rest)
         if first == "launch":
             if not rest or rest[0] in ("-h", "--help"):
-                print("Usage: hydra launch <claude|codex|pi|omp|opencode|aider|goose|qwen|run|shell> [options] [-- args]")
+                print("Usage: hydra launch <claude|codex|agy|pi|omp|opencode|aider|goose|qwen|run|shell> [options] [-- args]")
                 return 0
             return cmd_launch(rest[0], rest[1:])
         if first == "init":
