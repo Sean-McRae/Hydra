@@ -1,0 +1,471 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hydra — Every local LLM. Every coding agent. One command.</title>
+  <meta name="description" content="Hydra connects any local or remote LLM to Claude Code, Codex, Pi, Oh My Pi, OpenCode, Aider, Goose, Qwen Code, and your own tools with one adaptive gateway. Live model switching, per-model limits, compaction, and usage counters.">
+  <meta name="theme-color" content="#070b14">
+  <meta property="og:title" content="Hydra — Many heads. One command.">
+  <meta property="og:description" content="Connect every local LLM to every coding agent. Local or remote, OpenAI or Anthropic.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="assets/social-preview.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/svg+xml" href="assets/brand/hydra-mark.svg">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+
+<header class="nav">
+  <div class="wrap nav-inner">
+    <a class="brand" href="#top" aria-label="Hydra home">
+      <img src="assets/brand/hydra-mark.svg" alt="" width="34" height="34">
+      <span>HYDRA</span>
+    </a>
+    <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-links">Menu</button>
+    <nav class="nav-links" id="nav-links" aria-label="Main navigation">
+      <a href="#why">Why Hydra</a>
+      <a href="#architecture">How it works</a>
+      <a href="#quickstart">Quick start</a>
+      <a href="#backends">Backends</a>
+      <a href="#clients">Clients</a>
+      <a href="#screenshots">Screenshots</a>
+      <a href="#docs">Docs</a>
+      <a class="nav-cta" href="https://github.com/Sean-McRae/Hydra" rel="noopener">GitHub ↗</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div>
+        <span class="eyebrow"><span class="dot"></span> v0.1 · Open source · MIT</span>
+        <h1>Every local LLM.<br><span class="grad">Every coding agent.</span><br>One command.</h1>
+        <p class="lede">Hydra finds your model servers, keeps <strong>one clean config</strong>, and launches any coding agent through a local gateway that adapts to every model. Switch models with <strong><code>/model</code></strong>, clamp output limits, compact long sessions, and track usage automatically. <strong>Not tied to Ollama or one API family.</strong></p>
+
+        <div class="install">
+          <span class="prompt" aria-hidden="true">$</span>
+          <code id="install-cmd">curl -fsSL https://raw.githubusercontent.com/Sean-McRae/Hydra/main/install.sh | bash</code>
+          <button class="copy-btn" type="button" data-copy="install-cmd">Copy</button>
+        </div>
+
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="#quickstart">Quick start <span aria-hidden="true">→</span></a>
+          <a class="btn" href="https://github.com/Sean-McRae/Hydra" rel="noopener">View on GitHub</a>
+          <a class="btn" href="#screenshots">See it running</a>
+        </div>
+
+        <div class="chips" aria-label="Highlights">
+          <span class="chip">Zero dependencies</span>
+          <span class="chip">Python 3.9+</span>
+          <span class="chip">Live <code>/model</code> switching</span>
+          <span class="chip">Adaptive limits</span>
+          <span class="chip">Usage counters</span>
+          <span class="chip">No telemetry</span>
+        </div>
+      </div>
+
+      <div class="hero-term-wrap">
+        <div class="terminal" role="img" aria-label="Terminal example: hydra init, hydra test with tools, and hydra claude launch">
+          <div class="term-bar">
+            <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="term-title">hydra — quick start</span>
+          </div>
+<pre class="term-body"><span class="ps">$</span> <span class="cmd">hydra init</span>
+<span class="ok">  ✓</span> found 1 local model server
+<span class="ok">  ✓</span> added provider: crucible
+<span class="ok">  ✓</span> agent CLIs found: Claude Code, Codex CLI, Pi, OpenCode
+
+  <span class="inf">Ready</span>
+    Active provider:  crucible — Crucible
+    Endpoint:         http://127.0.0.1:8731
+    Model:            crucible
+
+<span class="ps">$</span> <span class="cmd">hydra test crucible --tools</span>
+<span class="ok">  ✓</span> model list reachable (1 model)
+<span class="ok">  ✓</span> chat completion in 0.12s — HYDRA_OK
+<span class="ok">  ✓</span> tool call emitted in 1.91s
+<span class="ok">  ✓</span> provider is ready
+
+<span class="ps">$</span> <span class="cmd">hydra claude --bypass</span>
+  <span class="mag">→</span> Hydra <span class="mag">·</span> Crucible / crucible <span class="mag">·</span> 524,288 context <span class="mag">·</span> 32,000 max output
+
+<span class="cmt"># inside Claude Code, Pi, OpenCode, Codex...</span>
+<span class="cmt"># /model switches live and adapts limits, compaction, and counters</span>
+</pre>
+        </div>
+        <div class="float-tag"><b>✓</b> Adaptive gateway included</div>
+      </div>
+    </div>
+
+    <div class="wrap strip">
+      <div class="strip-inner">
+        <b>Crucible</b><span class="sep">·</span><b>Ollama</b><span class="sep">·</span><b>llama.cpp</b><span class="sep">·</span><b>LM Studio</b><span class="sep">·</span><b>vLLM</b><span class="sep">·</span><b>LiteLLM</b><span class="sep">·</span><b>Any endpoint</b>
+        <span class="sep">→</span>
+        <b>Claude Code</b><span class="sep">·</span><b>Codex</b><span class="sep">·</span><b>Pi</b><span class="sep">·</span><b>OMP</b><span class="sep">·</span><b>OpenCode</b><span class="sep">·</span><b>Aider</b><span class="sep">·</span><b>Goose</b><span class="sep">·</span><b>Qwen Code</b>
+      </div>
+    </div>
+  </section>
+
+  <section id="why">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <div class="kicker">Why Hydra</div>
+        <h2>Stop wiring the same endpoints into every tool.</h2>
+        <p>One provider config. One command per agent. A built-in bridge for the protocol gaps. No daemon, no packages outside Python's standard library.</p>
+      </div>
+
+      <div class="grid grid-3">
+        <article class="card reveal">
+          <div class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l2.8 2.8M16.2 16.2 19 19M19 5l-2.8 2.8M7.8 16.2 5 19"/></svg></div>
+          <h3>Provider-agnostic</h3>
+          <p>Not tied to Ollama. Use Crucible, llama.cpp, LM Studio, vLLM, LiteLLM, a remote GPU box, a cloud API, or any server that speaks OpenAI Chat Completions or Anthropic Messages.</p>
+        </article>
+
+        <article class="card reveal">
+          <div class="icon violet" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h10M4 18h7"/><circle cx="18" cy="16" r="3"/><path d="m20.2 18.2 2 2"/></svg></div>
+          <h3>Adaptive discovery</h3>
+          <p><code>hydra discover</code> probes standard ports in parallel and reads <code>/v1/models</code>. The live catalog stores every model with its own context and output limits, and never overwrites a provider you already configured.</p>
+        </article>
+
+        <article class="card reveal">
+          <div class="icon pink" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10H7z"/><path d="M3 12h4M17 12h4M12 3v4M12 17v4"/><circle cx="12" cy="12" r="1.5"/></svg></div>
+          <h3>Adaptive local gateway</h3>
+          <p>Every launch goes through one local gateway. It speaks Anthropic Messages, OpenAI Chat, and OpenAI Responses in both directions, switches models with <code>/model</code>, adapts context and output limits, compacts overflowing history, and records usage.</p>
+        </article>
+
+        <article class="card reveal">
+          <div class="icon violet" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 5 3.4 8 8 9 4.6-1 8-4 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/></svg></div>
+          <h3>Safe by default</h3>
+          <p>API keys can come from environment variables. Existing Pi, OMP, and OpenCode config is preserved and backed up. Claude Code gets an isolated config so local model pins never hijack your normal setup.</p>
+        </article>
+
+        <article class="card reveal">
+          <div class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 8 4 4-4 4M12 16h7"/></svg></div>
+          <h3>One command per agent</h3>
+          <p>Claude Code, Codex, Pi, OMP, OpenCode, Aider, Goose, Qwen Code, and any custom command through <code>hydra run</code>. Common flags and <code>--dry-run</code> work everywhere.</p>
+        </article>
+
+        <article class="card reveal">
+          <div class="icon pink" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2-7 4 14 2-7h6"/></svg></div>
+          <h3>Ready to verify</h3>
+          <p><code>hydra doctor</code> checks Python, config, provider reachability, and installed CLIs. <code>hydra test --tools</code> proves chat and tool calling before you open an agent.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="architecture">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <div class="kicker">How it works</div>
+        <h2>One neutral layer between models and agents.</h2>
+        <p>Hydra sits in the middle. It reads the live catalog, adapts every request to the selected model, speaks every protocol, and writes only the config each agent needs.</p>
+      </div>
+
+      <div class="arch-wrap reveal">
+        <img src="assets/brand/hydra-architecture.svg" alt="Model servers connect to Hydra core, which connects to coding agents through native APIs, environment variables, config files, or the built-in bridge" width="1200" height="640" loading="lazy">
+      </div>
+
+      <div class="flow">
+        <div class="flow-step reveal"><span class="num">STEP 01</span><h4>Discover</h4><p>Probe local ports or add any URL. Read models and limits from the server.</p></div>
+        <div class="flow-step reveal"><span class="num">STEP 02</span><h4>Configure</h4><p>Save one provider entry. Keys stay in environment variables when you want.</p></div>
+        <div class="flow-step reveal"><span class="num">STEP 03</span><h4>Launch</h4><p>Start any agent through the gateway. Switch models live with <code>/model</code>.</p></div>
+        <div class="flow-step reveal"><span class="num">STEP 04</span><h4>Verify</h4><p>Test chat and tools, check config, and inspect every launch with dry-run.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="quickstart">
+    <div class="wrap two-col">
+      <div>
+        <div class="section-head reveal">
+          <div class="kicker">Quick start</div>
+          <h2>Three commands to your first session.</h2>
+          <p>Install per-user with no sudo. Then let Hydra find what is already running.</p>
+        </div>
+
+        <div class="steps">
+          <div class="step reveal">
+            <div class="step-num">1</div>
+            <div>
+              <h3>Install</h3>
+              <p>Copies Hydra to <code>~/.local/share/hydra</code> and links <code>~/.local/bin/hydra</code>. Needs Python 3.9+.</p>
+              <div class="code-card">
+                <pre><span class="ps">$</span> curl -fsSL https://raw.githubusercontent.com/Sean-McRae/Hydra/main/install.sh | bash</pre>
+                <button class="copy-btn" type="button" data-copy="c1">Copy</button>
+              </div>
+              <pre id="c1" hidden>curl -fsSL https://raw.githubusercontent.com/Sean-McRae/Hydra/main/install.sh | bash</pre>
+            </div>
+          </div>
+
+          <div class="step reveal">
+            <div class="step-num">2</div>
+            <div>
+              <h3>Connect a model</h3>
+              <p><code>hydra init</code> scans local ports for Crucible, Ollama, llama.cpp, LM Studio, vLLM, LiteLLM, and more. Prefer explicit? Add any endpoint.</p>
+              <div class="code-card">
+                <pre><span class="ps">$</span> hydra init
+<span class="cmt"># or add one explicitly:</span>
+<span class="ps">$</span> hydra add crucible --url http://127.0.0.1:8731
+<span class="ps">$</span> hydra test crucible --tools</pre>
+              </div>
+            </div>
+          </div>
+
+          <div class="step reveal">
+            <div class="step-num">3</div>
+            <div>
+              <h3>Launch an agent</h3>
+              <p>Use any installed client. Add <code>--bypass</code> only for trusted local models and workspaces. Inspect first with <code>--dry-run</code>.</p>
+              <div class="code-card">
+                <pre><span class="ps">$</span> hydra claude --bypass
+<span class="cmt"># or codex, pi, omp, opencode, aider, goose, qwen</span>
+<span class="ps">$</span> hydra pi --provider ollama --model qwen3-coder:30b</pre>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="reveal">
+        <div class="terminal">
+          <div class="term-bar">
+            <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="term-title">dry run — OpenAI-only provider</span>
+          </div>
+<pre class="term-body"><span class="ps">$</span> <span class="cmd">hydra claude --dry-run</span>
+<span class="cmt"># Hydra dry run: claude</span>
+<span class="cmt"># provider: ollama (Ollama)</span>
+<span class="cmt"># model: qwen3-coder:30b</span>
+<span class="cmt"># Hydra gateway: http://127.0.0.1:8787 -> provider (OpenAI upstream; Anthropic translated)</span>
+<span class="cmt"># model switching, limits, compaction, usage active</span>
+export HYDRA_PROVIDER="ollama"
+export HYDRA_MODEL="qwen3-coder:30b"
+export ANTHROPIC_BASE_URL="http://127.0.0.1:8787"
+export ANTHROPIC_AUTH_TOKEN="***"
+export ANTHROPIC_MODEL="qwen3-coder:30b"
+export CLAUDE_CODE_MAX_CONTEXT_TOKENS="32768"
+
+<span class="mag">+</span> claude
+</pre>
+        </div>
+        <p style="color:var(--dim);font-size:0.84rem;margin-top:12px">Dry-run prints the real command and redacted environment. It writes no config, starts no server, and launches no agent.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="backends">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <div class="kicker">Backends</div>
+        <h2>Your stack. Not ours.</h2>
+        <p>Any OpenAI Chat Completions or Anthropic Messages endpoint works. Hydra's gateway exposes all three APIs locally and translates whichever direction your provider is missing.</p>
+      </div>
+
+      <div class="backend-grid">
+        <div class="backend reveal"><span class="proto both">BOTH</span><strong>Crucible</strong><span>Use the multi-protocol bridge on :8731. Preset: <code>hydra add crucible</code>.</span></div>
+        <div class="backend reveal"><span class="proto">OPENAI</span><strong>Ollama</strong><span>Any pulled model. Claude Code gets the automatic bridge. Preset: <code>hydra add ollama</code>.</span></div>
+        <div class="backend reveal"><span class="proto both">BOTH</span><strong>llama.cpp</strong><span>Recent <code>llama-server</code> builds speak Anthropic and OpenAI natively.</span></div>
+        <div class="backend reveal"><span class="proto">OPENAI</span><strong>LM Studio</strong><span>Start the local server in LM Studio, then <code>hydra add lmstudio</code>.</span></div>
+        <div class="backend reveal"><span class="proto">OPENAI</span><strong>vLLM</strong><span>OpenAI-compatible server on :8000. API key via environment variable.</span></div>
+        <div class="backend reveal"><span class="proto both">BOTH</span><strong>LiteLLM</strong><span>One endpoint in front of many providers, on :4000.</span></div>
+        <div class="backend reveal"><span class="proto">OPENAI</span><strong>Jan · KoboldCpp · textgen</strong><span>Detected on :1337, :5001, and :5000.</span></div>
+        <div class="backend reveal"><span class="proto anth">ANY</span><strong>Cloud &amp; remote GPU</strong><span>OpenRouter, OpenAI, Anthropic, or a LAN box. Add any URL.</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="clients">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <div class="kicker">Clients</div>
+        <h2>One config. Every agent.</h2>
+        <p>Each adapter maps the active provider into the agent's own config format or environment. Add <code>--bypass</code> to skip approval prompts on trusted local setups.</p>
+      </div>
+
+      <div class="grid grid-3">
+        <article class="card client-card reveal">
+          <span class="tag">Anthropic · auto bridge</span>
+          <h3>Claude Code</h3>
+          <div class="cmd"><span><span class="ps">$</span> hydra claude --bypass</span></div>
+          <p class="tagline">Anthropic route through the gateway, adaptive context/output env, and isolated config. Works with any provider, and <code>/model</code> switches live.</p>
+        </article>
+
+        <article class="card client-card reveal">
+          <span class="tag">OpenAI Responses</span>
+          <h3>Codex CLI</h3>
+          <div class="cmd"><span><span class="ps">$</span> hydra codex</span></div>
+          <p class="tagline">Passes a custom <code>hydra</code> provider and model limits with <code>-c</code>. Does not edit <code>~/.codex/config.toml</code>. The gateway exposes <code>/v1/responses</code> for any provider.</p>
+        </article>
+
+        <article class="card client-card reveal">
+          <span class="tag">Anthropic or OpenAI</span>
+          <h3>Pi</h3>
+          <div class="cmd"><span><span class="ps">$</span> hydra pi</span></div>
+          <p class="tagline">Registers every live model and its limits in <code>~/.pi/agent/models.json</code>, preserves other providers, and pins the subagent default. <code>/model</code> switches live.</p>
+        </article>
+
+        <article class="card client-card reveal">
+          <span class="tag">Anthropic or OpenAI</span>
+          <h3>Oh My Pi <code>omp</code></h3>
+          <div class="cmd"><span><span class="ps">$</span> hydra omp --bypass</span></div>
+          <p class="tagline">Registers every live model in <code>~/.omp/agent/models.yml</code> and sets subagent roles to the selected model.</p>
+        </article>
+
+        <article class="card client-card reveal">
+          <span class="tag">OpenAI or Anthropic</span>
+          <h3>OpenCode</h3>
+          <div class="cmd"><span><span class="ps">$</span> hydra opencode</span></div>
+          <p class="tagline">Merges every live model and its limits into the project's <code>opencode.json</code>, backs it up once, and launches in the project directory.</p>
+        </article>
+
+        <article class="card client-card reveal">
+          <span class="tag">LiteLLM env</span>
+          <h3>Aider</h3>
+          <div class="cmd"><span><span class="ps">$</span> hydra aider</span></div>
+          <p class="tagline">Sets gateway base URL and key environment variables plus a route-prefixed model id. Works with any provider; no config file to stamp.</p>
+        </article>
+
+        <article class="card client-card reveal">
+          <span class="tag">Env-based</span>
+          <h3>Goose</h3>
+          <div class="cmd"><span><span class="ps">$</span> hydra goose</span></div>
+          <p class="tagline">Sets gateway provider, host, base path, model, and key. Works with any provider; <code>--bypass</code> maps to <code>GOOSE_MODE=auto</code>.</p>
+        </article>
+
+        <article class="card client-card reveal">
+          <span class="tag">OpenAI-compatible</span>
+          <h3>Qwen Code</h3>
+          <div class="cmd"><span><span class="ps">$</span> hydra qwen</span></div>
+          <p class="tagline">Sets gateway <code>OPENAI_BASE_URL</code>, <code>OPENAI_API_KEY</code>, and <code>OPENAI_MODEL</code>. <code>--bypass</code> maps to <code>--yolo</code>.</p>
+        </article>
+
+        <article class="card client-card reveal">
+          <span class="tag">Any tool</span>
+          <h3>Your own command</h3>
+          <div class="cmd"><span><span class="ps">$</span> hydra run -- my-agent --flag</span></div>
+          <p class="tagline">Exports both gateway API environments for the command's lifetime, with limits, compaction, and counters active.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="screenshots">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <div class="kicker">Screenshots</div>
+        <h2>Real CLI. Real output. No mockups.</h2>
+        <p>Captured with a throwaway config against a local Crucible endpoint. The self-contained demo uses a bundled mock server so you can reproduce the flow anywhere.</p>
+      </div>
+
+      <div class="shot-stack">
+        <figure class="shot reveal" style="margin:0">
+          <img src="assets/screenshots/terminal-quickstart.png" alt="Hydra terminal showing discover, add crucible, test with tools, and Claude Code dry run" loading="lazy">
+          <figcaption>Discovery, provider setup, chat and tool-call probes, and a dry run for Claude Code.</figcaption>
+        </figure>
+        <figure class="shot reveal" style="margin:0">
+          <img src="assets/screenshots/terminal-doctor.png" alt="Hydra doctor output showing Python, config, installed agent CLIs, and provider reachability" loading="lazy">
+          <figcaption><code>hydra doctor</code> checks Python, config, the provider endpoint, the selected model, and installed CLIs.</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <section id="docs">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <div class="kicker">Documentation</div>
+        <h2>Everything you need to go deep.</h2>
+        <p>Guides live in the repository and stay close to the code.</p>
+      </div>
+
+      <div class="doc-grid">
+        <a class="doc-link reveal" href="https://github.com/Sean-McRae/Hydra/blob/main/docs/quickstart.md" rel="noopener"><strong>Quick start</strong><span>Install, connect, verify, and launch in about two minutes.</span><em>docs/quickstart.md</em></a>
+        <a class="doc-link reveal" href="https://github.com/Sean-McRae/Hydra/blob/main/docs/backends.md" rel="noopener"><strong>Backends</strong><span>Crucible, Ollama, llama.cpp, LM Studio, vLLM, LiteLLM, remote boxes, and custom endpoints.</span><em>docs/backends.md</em></a>
+        <a class="doc-link reveal" href="https://github.com/Sean-McRae/Hydra/blob/main/docs/clients.md" rel="noopener"><strong>Clients</strong><span>Adapter behavior, environment variables, config files, backups, and bypass flags.</span><em>docs/clients.md</em></a>
+        <a class="doc-link reveal" href="https://github.com/Sean-McRae/Hydra/blob/main/docs/cli-reference.md" rel="noopener"><strong>CLI reference</strong><span>Every command, option, environment variable, and config field.</span><em>docs/cli-reference.md</em></a>
+        <a class="doc-link reveal" href="https://github.com/Sean-McRae/Hydra/blob/main/docs/architecture.md" rel="noopener"><strong>Architecture</strong><span>Request flow, protocol mapping, streaming, safety model, and limits.</span><em>docs/architecture.md</em></a>
+        <a class="doc-link reveal" href="https://github.com/Sean-McRae/Hydra/blob/main/docs/walkthroughs.md" rel="noopener"><strong>Walkthroughs</strong><span>Copy-paste setups for Crucible, Ollama, vLLM, llama.cpp, LM Studio, and more.</span><em>docs/walkthroughs.md</em></a>
+        <a class="doc-link reveal" href="https://github.com/Sean-McRae/Hydra/blob/main/docs/troubleshooting.md" rel="noopener"><strong>Troubleshooting</strong><span>Diagnosis paths for 401s, 404s, hangs, config errors, and port conflicts.</span><em>docs/troubleshooting.md</em></a>
+        <a class="doc-link reveal" href="https://github.com/Sean-McRae/Hydra/blob/main/docs/demo.md" rel="noopener"><strong>Demo</strong><span>Run the self-contained demo and regenerate the screenshots.</span><em>docs/demo.md</em></a>
+        <a class="doc-link reveal" href="https://github.com/Sean-McRae/Hydra/blob/main/docs/branding.md" rel="noopener"><strong>Branding</strong><span>Logo system, palette, typography, voice, and asset usage.</span><em>docs/branding.md</em></a>
+      </div>
+    </div>
+  </section>
+
+  <section id="faq">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <div class="kicker">FAQ</div>
+        <h2>Good questions.</h2>
+      </div>
+
+      <div class="faq">
+        <details class="reveal">
+          <summary>Is Hydra only for Ollama?</summary>
+          <p>No. Ollama is one detected server among many. Hydra speaks OpenAI Chat Completions and Anthropic Messages, so Crucible, llama.cpp, LM Studio, vLLM, LiteLLM, Jan, KoboldCpp, cloud APIs, and custom servers all work. Discovery is a shortcut; <code>hydra add</code> accepts any endpoint.</p>
+        </details>
+        <details class="reveal">
+          <summary>My server is OpenAI-only or Anthropic-only. Do all clients still work?</summary>
+          <p>Yes. Every launch starts Hydra's local gateway. It exposes Anthropic Messages, OpenAI Chat Completions, and OpenAI Responses, uses native passthrough when the provider supports that API, and translates the missing direction otherwise. Streaming, tools, results, images, and usage are covered in both directions. For a persistent URL, use <code>hydra gateway</code>.</p>
+        </details>
+        <details class="reveal">
+          <summary>How does <code>/model</code> switching work?</summary>
+          <p>Hydra reads every model from <code>/v1/models</code> into a live catalog. Pi, OMP, and OpenCode get every model with its own limits; Claude Code and Codex can switch with <code>/model &lt;id&gt;</code> or a launch override. Every request resolves the chosen model, adapts context and output limits, compacts when needed, and records counters. Nothing is tied to a hardcoded model list.</p>
+        </details>
+        <details class="reveal">
+          <summary>Where can I see token usage and compaction counts?</summary>
+          <p>Run <code>hydra usage</code> (or <code>hydra usage --json</code>) for requests, errors, input/output/cached tokens, compactions, per-model totals, and the last request's context utilization. Counters persist in <code>~/.config/hydra/usage.json</code> and update through every gateway request.</p>
+        </details>
+        <details class="reveal">
+          <p>Codex, Aider, Goose, and Qwen Code launches use environment variables or command-line overrides and touch no files. Pi, OMP, and OpenCode configs are merged, not replaced: unrelated keys and other providers are preserved, and Hydra keeps a one-time <code>.hydra-bak</code> backup. Claude Code gets an isolated config directory under <code>~/.config/hydra/claude</code>, leaving your global <code>~/.claude/settings.json</code> unchanged. <code>--dry-run</code> writes nothing, and normal launches print one clean summary line.</p>
+        </details>
+        <details class="reveal">
+          <summary>Where are my API keys stored?</summary>
+          <p>The recommended way is <code>--api-key-env VAR</code> or editing <code>api_key_env</code> in the config, so only the variable name is saved. If you pass <code>--api-key</code>, the literal key is stored in <code>~/.config/hydra/config.json</code>, which is written with mode 600. <code>hydra env --redact</code> hides secret-looking values in output.</p>
+        </details>
+        <details class="reveal">
+          <summary>What does <code>--bypass</code> do?</summary>
+          <p>It maps to each agent's own auto-approval flag, for example Claude Code's <code>--permission-mode bypassPermissions</code>, Pi's <code>--approve</code>, and OMP's <code>--approval-mode yolo</code>. It is never enabled by default. Use it only with trusted local models and trusted workspaces.</p>
+        </details>
+        <details class="reveal">
+          <summary>Does Hydra start or install model servers or agent CLIs?</summary>
+          <p>Not in 0.1.0. Hydra configures and connects tools you already have. It detects which agent CLIs are on your <code>PATH</code> and fails with a clear message if one is missing. Optional managed local-server start commands are on the roadmap.</p>
+        </details>
+        <details class="reveal">
+          <summary>Does Hydra send telemetry or prompts anywhere?</summary>
+          <p>No. Hydra has no telemetry and makes no network calls on its own. It talks only to the providers you configure and to localhost ports during discovery. All configuration and history stay on your machine.</p>
+        </details>
+        <details class="reveal">
+          <summary>What do I need to run it?</summary>
+          <p>Python 3.9 or newer on Linux or macOS. No third-party Python packages are needed. The one-line installer needs <code>bash</code>, <code>curl</code>, and <code>tar</code>. Windows is not tested yet.</p>
+        </details>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap footer-grid">
+    <div class="footer-brand">
+      <img src="assets/brand/hydra-mark.svg" alt="" width="34" height="34">
+      <div><strong>HYDRA</strong><span>Many heads. One command.</span></div>
+    </div>
+    <div class="footer-links">
+      <a href="https://github.com/Sean-McRae/Hydra" rel="noopener">GitHub</a>
+      <a href="https://github.com/Sean-McRae/Hydra/blob/main/README.md" rel="noopener">README</a>
+      <a href="https://github.com/Sean-McRae/Hydra/blob/main/docs/quickstart.md" rel="noopener">Quick start</a>
+      <a href="https://github.com/Sean-McRae/Hydra/blob/main/docs/troubleshooting.md" rel="noopener">Troubleshooting</a>
+      <a href="https://github.com/Sean-McRae/Hydra/blob/main/LICENSE" rel="noopener">MIT License</a>
+    </div>
+  </div>
+  <div class="wrap" style="margin-top:20px;color:#617695">Open source. No telemetry. Built for developers who run their own models.</div>
+</footer>
+
+<script src="assets/js/site.js" defer></script>
+</body>
+</html>

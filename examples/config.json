@@ -1,0 +1,77 @@
+{
+  "version": 1,
+  "active": "crucible",
+  "providers": {
+    "crucible": {
+      "label": "Crucible",
+      "url": "http://127.0.0.1:8731",
+      "protocol": "both",
+      "model": "crucible",
+      "context_window": 524288,
+      "max_output": 32000,
+      "auth": "none"
+    },
+    "ollama": {
+      "label": "Ollama",
+      "url": "http://127.0.0.1:11434",
+      "protocol": "openai",
+      "model": "qwen3-coder:30b",
+      "auth": "none"
+    },
+    "llamacpp": {
+      "label": "llama.cpp",
+      "url": "http://127.0.0.1:8080",
+      "protocol": "both",
+      "model": "my-local-model",
+      "auth": "none"
+    },
+    "lmstudio": {
+      "label": "LM Studio",
+      "url": "http://127.0.0.1:1234",
+      "protocol": "openai",
+      "model": "qwen/qwen3-coder-30b",
+      "auth": "none"
+    },
+    "vllm": {
+      "label": "vLLM",
+      "url": "http://127.0.0.1:8000/v1",
+      "protocol": "openai",
+      "model": "Qwen/Qwen3-Coder-30B-A3B-Instruct",
+      "api_key_env": "VLLM_API_KEY",
+      "auth": "bearer",
+      "context_window": 131072,
+      "max_output": 32768
+    },
+    "litellm": {
+      "label": "LiteLLM",
+      "url": "http://127.0.0.1:4000",
+      "protocol": "both",
+      "model": "local-coder",
+      "api_key_env": "LITELLM_MASTER_KEY",
+      "auth": "bearer"
+    },
+    "openrouter": {
+      "label": "OpenRouter",
+      "url": "https://openrouter.ai/api/v1",
+      "protocol": "openai",
+      "model": "qwen/qwen3-coder",
+      "api_key_env": "OPENROUTER_API_KEY",
+      "auth": "bearer"
+    },
+    "remote-gpu": {
+      "label": "Remote GPU box",
+      "url": "http://192.168.1.50:11434",
+      "protocol": "openai",
+      "model": "qwen3-coder:30b",
+      "api_key_env": "REMOTE_LLM_KEY",
+      "auth": "bearer",
+      "headers": {
+        "X-Team": "platform"
+      }
+    }
+  },
+  "settings": {
+    "request_timeout_s": 30,
+    "isolate_claude": true
+  }
+}

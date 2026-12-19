@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Documentation
+    url: https://github.com/Sean-McRae/Hydra#readme
+    about: Installation, quick start, backends, clients, and troubleshooting.
+  - name: Security report
+    url: https://github.com/Sean-McRae/Hydra/security/advisories/new
+    about: Report a vulnerability privately.

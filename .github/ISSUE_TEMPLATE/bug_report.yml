@@ -1,0 +1,77 @@
+name: Bug report
+description: Report a problem with Hydra
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a problem. Remove API keys, prompts, and private hostnames before posting.
+  - type: input
+    id: version
+    attributes:
+      label: Hydra version
+      description: Output of `hydra version`
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, Python version, model server name and version
+    validations:
+      required: true
+  - type: dropdown
+    id: provider
+    attributes:
+      label: Provider type
+      options:
+        - Crucible
+        - Ollama
+        - llama.cpp
+        - LM Studio
+        - vLLM
+        - LiteLLM
+        - OpenAI-compatible other
+        - Anthropic-compatible other
+        - Cloud provider
+        - Not provider-specific
+    validations:
+      required: true
+  - type: dropdown
+    id: client
+    attributes:
+      label: Client or command
+      options:
+        - hydra init / discover / add
+        - hydra test / doctor
+        - Claude Code
+        - Codex CLI
+        - Pi
+        - Oh My Pi
+        - OpenCode
+        - Aider
+        - Goose
+        - Qwen Code
+        - hydra run / shell / gateway
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Include the exact command and the relevant output.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: Output of `hydra doctor` and `hydra test <provider> --tools`. Redact secrets.
+      render: shell

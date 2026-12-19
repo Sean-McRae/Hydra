@@ -1,0 +1,177 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 640" width="1200" height="640" role="img" aria-labelledby="title desc">
+  <title id="title">Hydra architecture</title>
+  <desc id="desc">Hydra sits between any model server and any coding agent, translating protocols and adapting configuration.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#070B14"/>
+      <stop offset="1" stop-color="#0D1226"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#35E7FF"/>
+      <stop offset="0.5" stop-color="#7C5CFF"/>
+      <stop offset="1" stop-color="#F472B6"/>
+    </linearGradient>
+    <linearGradient id="arrow" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#35E7FF"/>
+      <stop offset="1" stop-color="#7C5CFF"/>
+    </linearGradient>
+    <marker id="head" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#7C5CFF"/>
+    </marker>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="7"/>
+    </filter>
+  </defs>
+
+  <rect width="1200" height="640" rx="24" fill="url(#bg)"/>
+  <rect x="0.5" y="0.5" width="1199" height="639" rx="24" fill="none" stroke="#1D2A4D"/>
+
+  <text x="50" y="58" font-family="'DejaVu Sans', 'Segoe UI', Arial, sans-serif" font-size="28" font-weight="800" fill="#E6F1FF">How Hydra works</text>
+  <text x="50" y="86" font-family="'DejaVu Sans', 'Segoe UI', Arial, sans-serif" font-size="15" fill="#8DA2C0">One neutral layer between model servers and coding agents.</text>
+
+  <!-- left column -->
+  <rect x="50" y="120" width="280" height="450" rx="20" fill="#0C1325" stroke="#23325B"/>
+  <text x="74" y="156" font-family="'DejaVu Sans', 'Segoe UI', Arial, sans-serif" font-size="13" font-weight="700" letter-spacing="2.2" fill="#35E7FF">MODEL SERVERS</text>
+  <g font-family="'DejaVu Sans', 'Segoe UI', Arial, sans-serif">
+    <g transform="translate(72 178)">
+      <rect width="236" height="44" rx="11" fill="#101B35" stroke="#2C4270"/>
+      <circle cx="20" cy="22" r="4" fill="#35E7FF"/>
+      <text x="36" y="27" font-size="15" font-weight="700" fill="#E6F1FF">Crucible</text>
+      <text x="226" y="26" text-anchor="end" font-size="10" font-weight="700" fill="#F472B6">BOTH</text>
+    </g>
+    <g transform="translate(72 232)">
+      <rect width="236" height="44" rx="11" fill="#101B35" stroke="#2C4270"/>
+      <circle cx="20" cy="22" r="4" fill="#7C5CFF"/>
+      <text x="36" y="27" font-size="15" font-weight="700" fill="#E6F1FF">Ollama</text>
+      <text x="226" y="26" text-anchor="end" font-size="10" font-weight="700" fill="#8FEFFF">OPENAI</text>
+    </g>
+    <g transform="translate(72 286)">
+      <rect width="236" height="44" rx="11" fill="#101B35" stroke="#2C4270"/>
+      <circle cx="20" cy="22" r="4" fill="#35E7FF"/>
+      <text x="36" y="27" font-size="15" font-weight="700" fill="#E6F1FF">llama.cpp</text>
+      <text x="226" y="26" text-anchor="end" font-size="10" font-weight="700" fill="#F472B6">BOTH</text>
+    </g>
+    <g transform="translate(72 340)">
+      <rect width="236" height="44" rx="11" fill="#101B35" stroke="#2C4270"/>
+      <circle cx="20" cy="22" r="4" fill="#7C5CFF"/>
+      <text x="36" y="27" font-size="15" font-weight="700" fill="#E6F1FF">LM Studio</text>
+      <text x="226" y="26" text-anchor="end" font-size="10" font-weight="700" fill="#8FEFFF">OPENAI</text>
+    </g>
+    <g transform="translate(72 394)">
+      <rect width="236" height="44" rx="11" fill="#101B35" stroke="#2C4270"/>
+      <circle cx="20" cy="22" r="4" fill="#7C5CFF"/>
+      <text x="36" y="27" font-size="15" font-weight="700" fill="#E6F1FF">vLLM / LiteLLM</text>
+      <text x="226" y="26" text-anchor="end" font-size="10" font-weight="700" fill="#8FEFFF">OPENAI</text>
+    </g>
+    <g transform="translate(72 448)">
+      <rect width="236" height="44" rx="11" fill="#101B35" stroke="#2C4270"/>
+      <circle cx="20" cy="22" r="4" fill="#F472B6"/>
+      <text x="36" y="27" font-size="15" font-weight="700" fill="#E6F1FF">Cloud / remote GPU</text>
+      <text x="226" y="26" text-anchor="end" font-size="10" font-weight="700" fill="#8FEFFF">ANY</text>
+    </g>
+    <g transform="translate(72 502)">
+      <rect width="236" height="44" rx="11" fill="#101B35" stroke="#3C2F72" stroke-dasharray="4 4"/>
+      <text x="118" y="27" text-anchor="middle" font-size="13" font-weight="700" fill="#C4B5FD">+ any compatible endpoint</text>
+    </g>
+  </g>
+
+  <!-- center column -->
+  <rect x="430" y="120" width="340" height="450" rx="20" fill="#0D1630" stroke="#3A3F86" stroke-width="1.5"/>
+  <rect x="432" y="122" width="336" height="446" rx="18" fill="none" stroke="url(#accent)" stroke-opacity="0.25"/>
+  <text x="454" y="156" font-family="'DejaVu Sans', 'Segoe UI', Arial, sans-serif" font-size="13" font-weight="700" letter-spacing="2.2" fill="#35E7FF">HYDRA CORE</text>
+
+  <!-- small hydra mark -->
+  <g transform="translate(556 160) scale(0.32)">
+    <g fill="none" stroke="url(#accent)" stroke-width="11" stroke-linecap="round">
+      <path d="M110 132 C84 134 66 116 56 92"/>
+      <path d="M118 128 C103 106 96 88 96 72"/>
+      <path d="M128 126 L128 62"/>
+      <path d="M138 128 C153 106 160 88 160 72"/>
+      <path d="M146 132 C172 134 190 116 200 92"/>
+    </g>
+    <g transform="translate(56 92) rotate(-48)"><path d="M0 16 C-10 12 -14 2 -12 -8 C-9 -19 -2 -24 0 -28 C2 -24 9 -19 12 -8 C14 2 10 12 0 16 Z" fill="#0D1630" stroke="url(#accent)" stroke-width="7"/><circle cx="-5" cy="-10" r="2.6" fill="#35E7FF"/><circle cx="5" cy="-10" r="2.6" fill="#35E7FF"/></g>
+    <g transform="translate(96 72) rotate(-20)"><path d="M0 16 C-10 12 -14 2 -12 -8 C-9 -19 -2 -24 0 -28 C2 -24 9 -19 12 -8 C14 2 10 12 0 16 Z" fill="#0D1630" stroke="url(#accent)" stroke-width="7"/><circle cx="-5" cy="-10" r="2.6" fill="#35E7FF"/><circle cx="5" cy="-10" r="2.6" fill="#35E7FF"/></g>
+    <g transform="translate(128 62)"><path d="M0 16 C-10 12 -14 2 -12 -8 C-9 -19 -2 -24 0 -28 C2 -24 9 -19 12 -8 C14 2 10 12 0 16 Z" fill="#0D1630" stroke="url(#accent)" stroke-width="7"/><circle cx="-5" cy="-10" r="2.6" fill="#35E7FF"/><circle cx="5" cy="-10" r="2.6" fill="#35E7FF"/></g>
+    <g transform="translate(160 72) rotate(20)"><path d="M0 16 C-10 12 -14 2 -12 -8 C-9 -19 -2 -24 0 -28 C2 -24 9 -19 12 -8 C14 2 10 12 0 16 Z" fill="#0D1630" stroke="url(#accent)" stroke-width="7"/><circle cx="-5" cy="-10" r="2.6" fill="#35E7FF"/><circle cx="5" cy="-10" r="2.6" fill="#35E7FF"/></g>
+    <g transform="translate(200 92) rotate(48)"><path d="M0 16 C-10 12 -14 2 -12 -8 C-9 -19 -2 -24 0 -28 C2 -24 9 -19 12 -8 C14 2 10 12 0 16 Z" fill="#0D1630" stroke="url(#accent)" stroke-width="7"/><circle cx="-5" cy="-10" r="2.6" fill="#35E7FF"/><circle cx="5" cy="-10" r="2.6" fill="#35E7FF"/></g>
+    <polygon points="128,122 160,140 160,176 128,194 96,176 96,140" fill="#0A1020" stroke="url(#accent)" stroke-width="7" stroke-linejoin="round"/>
+    <path d="M117 146 L117 170 M139 146 L139 170 M117 158 L139 158" fill="none" stroke="#E6F1FF" stroke-width="7" stroke-linecap="round"/>
+  </g>
+
+  <g font-family="'DejaVu Sans', 'Segoe UI', Arial, sans-serif">
+    <g transform="translate(454 270)">
+      <rect width="292" height="44" rx="11" fill="#111D3B" stroke="#2F467A"/>
+      <text x="16" y="27" font-size="14" font-weight="700" fill="#E6F1FF">Discovery</text>
+      <text x="276" y="26" text-anchor="end" font-size="11" fill="#8DA2C0">probe standard ports</text>
+    </g>
+    <g transform="translate(454 324)">
+      <rect width="292" height="44" rx="11" fill="#111D3B" stroke="#2F467A"/>
+      <text x="16" y="27" font-size="14" font-weight="700" fill="#E6F1FF">Provider config</text>
+      <text x="276" y="26" text-anchor="end" font-size="11" fill="#8DA2C0">one JSON, mode 600</text>
+    </g>
+    <g transform="translate(454 378)">
+      <rect width="292" height="44" rx="11" fill="#111D3B" stroke="#4A3D8C"/>
+      <text x="16" y="27" font-size="14" font-weight="700" fill="#E6F1FF">Protocol bridge</text>
+      <text x="276" y="26" text-anchor="end" font-size="11" fill="#C4B5FD">stream + tools</text>
+    </g>
+    <g transform="translate(454 432)">
+      <rect width="292" height="44" rx="11" fill="#111D3B" stroke="#4A3D8C"/>
+      <text x="16" y="27" font-size="14" font-weight="700" fill="#E6F1FF">Client adapters</text>
+      <text x="276" y="26" text-anchor="end" font-size="11" fill="#C4B5FD">8 agents, one command</text>
+    </g>
+    <g transform="translate(454 486)">
+      <rect width="292" height="44" rx="11" fill="#111D3B" stroke="#2F467A"/>
+      <text x="16" y="27" font-size="14" font-weight="700" fill="#E6F1FF">Health and safety</text>
+      <text x="276" y="26" text-anchor="end" font-size="11" fill="#8DA2C0">doctor, test, dry-run</text>
+    </g>
+  </g>
+
+  <!-- right column -->
+  <rect x="870" y="120" width="280" height="450" rx="20" fill="#0C1325" stroke="#23325B"/>
+  <text x="894" y="156" font-family="'DejaVu Sans', 'Segoe UI', Arial, sans-serif" font-size="13" font-weight="700" letter-spacing="2.2" fill="#B69CFF">CODING AGENTS</text>
+  <g font-family="'DejaVu Sans', 'Segoe UI', Arial, sans-serif" font-size="14" font-weight="700" fill="#E6F1FF">
+    <g transform="translate(892 178)">
+      <rect width="236" height="36" rx="10" fill="#101B35" stroke="#2C4270"/><circle cx="18" cy="18" r="3.5" fill="#35E7FF"/><text x="32" y="23">Claude Code</text>
+    </g>
+    <g transform="translate(892 222)">
+      <rect width="236" height="36" rx="10" fill="#101B35" stroke="#2C4270"/><circle cx="18" cy="18" r="3.5" fill="#7C5CFF"/><text x="32" y="23">Codex CLI</text>
+    </g>
+    <g transform="translate(892 266)">
+      <rect width="236" height="36" rx="10" fill="#101B35" stroke="#2C4270"/><circle cx="18" cy="18" r="3.5" fill="#35E7FF"/><text x="32" y="23">Pi</text>
+    </g>
+    <g transform="translate(892 310)">
+      <rect width="236" height="36" rx="10" fill="#101B35" stroke="#2C4270"/><circle cx="18" cy="18" r="3.5" fill="#7C5CFF"/><text x="32" y="23">Oh My Pi (omp)</text>
+    </g>
+    <g transform="translate(892 354)">
+      <rect width="236" height="36" rx="10" fill="#101B35" stroke="#2C4270"/><circle cx="18" cy="18" r="3.5" fill="#35E7FF"/><text x="32" y="23">OpenCode</text>
+    </g>
+    <g transform="translate(892 398)">
+      <rect width="236" height="36" rx="10" fill="#101B35" stroke="#2C4270"/><circle cx="18" cy="18" r="3.5" fill="#7C5CFF"/><text x="32" y="23">Aider</text>
+    </g>
+    <g transform="translate(892 442)">
+      <rect width="236" height="36" rx="10" fill="#101B35" stroke="#2C4270"/><circle cx="18" cy="18" r="3.5" fill="#35E7FF"/><text x="32" y="23">Goose</text>
+    </g>
+    <g transform="translate(892 486)">
+      <rect width="236" height="36" rx="10" fill="#101B35" stroke="#2C4270"/><circle cx="18" cy="18" r="3.5" fill="#7C5CFF"/><text x="32" y="23">Qwen Code</text>
+    </g>
+    <g transform="translate(892 530)">
+      <rect width="236" height="28" rx="9" fill="#101B35" stroke="#3C2F72" stroke-dasharray="4 4"/><text x="118" y="19" text-anchor="middle" font-size="12" fill="#C4B5FD">+ hydra run / shell</text>
+    </g>
+  </g>
+
+  <!-- arrows -->
+  <line x1="330" y1="300" x2="420" y2="300" stroke="url(#arrow)" stroke-width="3" marker-end="url(#head)"/>
+  <line x1="770" y1="300" x2="860" y2="300" stroke="url(#arrow)" stroke-width="3" marker-end="url(#head)"/>
+  <text x="380" y="286" text-anchor="middle" font-family="'DejaVu Sans', 'Segoe UI', Arial, sans-serif" font-size="11" font-weight="700" fill="#8FEFFF">OpenAI</text>
+  <text x="380" y="322" text-anchor="middle" font-family="'DejaVu Sans', 'Segoe UI', Arial, sans-serif" font-size="11" font-weight="700" fill="#C4B5FD">Anthropic</text>
+  <text x="820" y="286" text-anchor="middle" font-family="'DejaVu Sans', 'Segoe UI', Arial, sans-serif" font-size="11" font-weight="700" fill="#8FEFFF">env + config</text>
+  <text x="820" y="322" text-anchor="middle" font-family="'DejaVu Sans', 'Segoe UI', Arial, sans-serif" font-size="11" font-weight="700" fill="#C4B5FD">+ bridge URL</text>
+
+  <!-- bottom chips -->
+  <g font-family="'DejaVu Sans', 'Segoe UI', Arial, sans-serif" font-size="12" font-weight="700">
+    <g transform="translate(300 592)"><rect width="128" height="30" rx="15" fill="#0F1A33" stroke="#2B4A78"/><text x="64" y="20" text-anchor="middle" fill="#8FEFFF">ZERO DEPS</text></g>
+    <g transform="translate(440 592)"><rect width="122" height="30" rx="15" fill="#0F1A33" stroke="#2B4A78"/><text x="61" y="20" text-anchor="middle" fill="#8FEFFF">LOCAL FIRST</text></g>
+    <g transform="translate(574 592)"><rect width="132" height="30" rx="15" fill="#0F1A33" stroke="#4B3A88"/><text x="66" y="20" text-anchor="middle" fill="#C4B5FD">NO TELEMETRY</text></g>
+    <g transform="translate(718 592)"><rect width="76" height="30" rx="15" fill="#0F1A33" stroke="#4B3A88"/><text x="38" y="20" text-anchor="middle" fill="#C4B5FD">MIT</text></g>
+  </g>
+</svg>

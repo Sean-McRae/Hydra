@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 200" width="760" height="200" role="img" aria-labelledby="title desc">
+  <title id="title">Hydra logo</title>
+  <desc id="desc">Hydra mark with the HYDRA wordmark and tagline.</desc>
+  <defs>
+    <linearGradient id="neck" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#35E7FF"/>
+      <stop offset="0.5" stop-color="#7C5CFF"/>
+      <stop offset="1" stop-color="#F472B6"/>
+    </linearGradient>
+    <linearGradient id="word" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#E6F1FF"/>
+      <stop offset="0.55" stop-color="#8FEFFF"/>
+      <stop offset="1" stop-color="#B69CFF"/>
+    </linearGradient>
+  </defs>
+
+  <g transform="translate(8 8) scale(0.72)">
+    <rect x="8" y="8" width="240" height="240" rx="56" fill="#0B1220" stroke="#1E2A52" stroke-width="2"/>
+    <g fill="none" stroke="url(#neck)" stroke-width="9" stroke-linecap="round">
+      <path d="M110 132 C84 134 66 116 56 92"/>
+      <path d="M118 128 C103 106 96 88 96 72"/>
+      <path d="M128 126 L128 62"/>
+      <path d="M138 128 C153 106 160 88 160 72"/>
+      <path d="M146 132 C172 134 190 116 200 92"/>
+    </g>
+    <g transform="translate(56 92) rotate(-48)">
+      <path d="M0 16 C-10 12 -14 2 -12 -8 C-9 -19 -2 -24 0 -28 C2 -24 9 -19 12 -8 C14 2 10 12 0 16 Z" fill="#0A1020" stroke="url(#neck)" stroke-width="5"/>
+      <circle cx="-5" cy="-10" r="2.2" fill="#35E7FF"/><circle cx="5" cy="-10" r="2.2" fill="#35E7FF"/>
+    </g>
+    <g transform="translate(96 72) rotate(-20)">
+      <path d="M0 16 C-10 12 -14 2 -12 -8 C-9 -19 -2 -24 0 -28 C2 -24 9 -19 12 -8 C14 2 10 12 0 16 Z" fill="#0A1020" stroke="url(#neck)" stroke-width="5"/>
+      <circle cx="-5" cy="-10" r="2.2" fill="#35E7FF"/><circle cx="5" cy="-10" r="2.2" fill="#35E7FF"/>
+    </g>
+    <g transform="translate(128 62)">
+      <path d="M0 16 C-10 12 -14 2 -12 -8 C-9 -19 -2 -24 0 -28 C2 -24 9 -19 12 -8 C14 2 10 12 0 16 Z" fill="#0A1020" stroke="url(#neck)" stroke-width="5"/>
+      <circle cx="-5" cy="-10" r="2.2" fill="#35E7FF"/><circle cx="5" cy="-10" r="2.2" fill="#35E7FF"/>
+    </g>
+    <g transform="translate(160 72) rotate(20)">
+      <path d="M0 16 C-10 12 -14 2 -12 -8 C-9 -19 -2 -24 0 -28 C2 -24 9 -19 12 -8 C14 2 10 12 0 16 Z" fill="#0A1020" stroke="url(#neck)" stroke-width="5"/>
+      <circle cx="-5" cy="-10" r="2.2" fill="#35E7FF"/><circle cx="5" cy="-10" r="2.2" fill="#35E7FF"/>
+    </g>
+    <g transform="translate(200 92) rotate(48)">
+      <path d="M0 16 C-10 12 -14 2 -12 -8 C-9 -19 -2 -24 0 -28 C2 -24 9 -19 12 -8 C14 2 10 12 0 16 Z" fill="#0A1020" stroke="url(#neck)" stroke-width="5"/>
+      <circle cx="-5" cy="-10" r="2.2" fill="#35E7FF"/><circle cx="5" cy="-10" r="2.2" fill="#35E7FF"/>
+    </g>
+    <polygon points="128,122 160,140 160,176 128,194 96,176 96,140" fill="#0A1020" stroke="url(#neck)" stroke-width="6" stroke-linejoin="round"/>
+    <path d="M117 146 L117 170 M139 146 L139 170 M117 158 L139 158" fill="none" stroke="#E6F1FF" stroke-width="6" stroke-linecap="round"/>
+  </g>
+
+  <text x="236" y="112" font-family="'DejaVu Sans', 'Segoe UI', Arial, sans-serif" font-size="78" font-weight="900" letter-spacing="8" fill="url(#word)">HYDRA</text>
+  <text x="240" y="152" font-family="'DejaVu Sans', 'Segoe UI', Arial, sans-serif" font-size="21" font-weight="500" letter-spacing="1.2" fill="#93A9C8">Many heads. One command.</text>
+</svg>

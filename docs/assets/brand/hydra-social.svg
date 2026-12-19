@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" width="1280" height="640" role="img" aria-labelledby="title desc">
+  <title id="title">Hydra — Many heads. One command.</title>
+  <desc id="desc">Hydra connects every local LLM to every coding agent.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#070B14"/>
+      <stop offset="0.55" stop-color="#0A1020"/>
+      <stop offset="1" stop-color="#15102E"/>
+    </linearGradient>
+    <linearGradient id="neck" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#35E7FF"/>
+      <stop offset="0.5" stop-color="#7C5CFF"/>
+      <stop offset="1" stop-color="#F472B6"/>
+    </linearGradient>
+    <linearGradient id="word" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#E6F1FF"/>
+      <stop offset="0.5" stop-color="#8FEFFF"/>
+      <stop offset="1" stop-color="#B69CFF"/>
+    </linearGradient>
+    <radialGradient id="glowA" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#35E7FF" stop-opacity="0.4"/>
+      <stop offset="1" stop-color="#35E7FF" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowB" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#8B5CF6" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#8B5CF6" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M40 0 L0 0 0 40" fill="none" stroke="#7AA2FF" stroke-opacity="0.055" stroke-width="1"/>
+    </pattern>
+    <filter id="blur" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="5"/>
+    </filter>
+  </defs>
+
+  <rect width="1280" height="640" fill="url(#bg)"/>
+  <rect width="1280" height="640" fill="url(#grid)"/>
+  <circle cx="640" cy="250" r="420" fill="url(#glowA)"/>
+  <circle cx="120" cy="580" r="320" fill="url(#glowB)"/>
+  <circle cx="1160" cy="100" r="320" fill="url(#glowB)"/>
+  <rect x="0" y="0" width="1280" height="4" fill="url(#neck)"/>
+
+  <!-- centered mark, no tile -->
+  <g transform="translate(524 40) scale(1.02)">
+    <g fill="none" stroke="url(#neck)" stroke-width="20" stroke-linecap="round" opacity="0.28" filter="url(#blur)">
+      <path d="M110 132 C84 134 66 116 56 92"/>
+      <path d="M118 128 C103 106 96 88 96 72"/>
+      <path d="M128 126 L128 62"/>
+      <path d="M138 128 C153 106 160 88 160 72"/>
+      <path d="M146 132 C172 134 190 116 200 92"/>
+    </g>
+    <g fill="none" stroke="url(#neck)" stroke-width="9" stroke-linecap="round">
+      <path d="M110 132 C84 134 66 116 56 92"/>
+      <path d="M118 128 C103 106 96 88 96 72"/>
+      <path d="M128 126 L128 62"/>
+      <path d="M138 128 C153 106 160 88 160 72"/>
+      <path d="M146 132 C172 134 190 116 200 92"/>
+    </g>
+    <g transform="translate(56 92) rotate(-48)">
+      <path d="M0 16 C-10 12 -14 2 -12 -8 C-9 -19 -2 -24 0 -28 C2 -24 9 -19 12 -8 C14 2 10 12 0 16 Z" fill="#0A1020" stroke="url(#neck)" stroke-width="5"/>
+      <circle cx="-5" cy="-10" r="2.2" fill="#35E7FF"/><circle cx="5" cy="-10" r="2.2" fill="#35E7FF"/>
+      <path d="M0 -28 L0 -38 M0 -38 L-5 -44 M0 -38 L5 -44" fill="none" stroke="#F472B6" stroke-width="3" stroke-linecap="round"/>
+    </g>
+    <g transform="translate(96 72) rotate(-20)">
+      <path d="M0 16 C-10 12 -14 2 -12 -8 C-9 -19 -2 -24 0 -28 C2 -24 9 -19 12 -8 C14 2 10 12 0 16 Z" fill="#0A1020" stroke="url(#neck)" stroke-width="5"/>
+      <circle cx="-5" cy="-10" r="2.2" fill="#35E7FF"/><circle cx="5" cy="-10" r="2.2" fill="#35E7FF"/>
+      <path d="M0 -28 L0 -38 M0 -38 L-5 -44 M0 -38 L5 -44" fill="none" stroke="#F472B6" stroke-width="3" stroke-linecap="round"/>
+    </g>
+    <g transform="translate(128 62)">
+      <path d="M0 16 C-10 12 -14 2 -12 -8 C-9 -19 -2 -24 0 -28 C2 -24 9 -19 12 -8 C14 2 10 12 0 16 Z" fill="#0A1020" stroke="url(#neck)" stroke-width="5"/>
+      <circle cx="-5" cy="-10" r="2.2" fill="#35E7FF"/><circle cx="5" cy="-10" r="2.2" fill="#35E7FF"/>
+      <path d="M0 -28 L0 -38 M0 -38 L-5 -44 M0 -38 L5 -44" fill="none" stroke="#F472B6" stroke-width="3" stroke-linecap="round"/>
+    </g>
+    <g transform="translate(160 72) rotate(20)">
+      <path d="M0 16 C-10 12 -14 2 -12 -8 C-9 -19 -2 -24 0 -28 C2 -24 9 -19 12 -8 C14 2 10 12 0 16 Z" fill="#0A1020" stroke="url(#neck)" stroke-width="5"/>
+      <circle cx="-5" cy="-10" r="2.2" fill="#35E7FF"/><circle cx="5" cy="-10" r="2.2" fill="#35E7FF"/>
+      <path d="M0 -28 L0 -38 M0 -38 L-5 -44 M0 -38 L5 -44" fill="none" stroke="#F472B6" stroke-width="3" stroke-linecap="round"/>
+    </g>
+    <g transform="translate(200 92) rotate(48)">
+      <path d="M0 16 C-10 12 -14 2 -12 -8 C-9 -19 -2 -24 0 -28 C2 -24 9 -19 12 -8 C14 2 10 12 0 16 Z" fill="#0A1020" stroke="url(#neck)" stroke-width="5"/>
+      <circle cx="-5" cy="-10" r="2.2" fill="#35E7FF"/><circle cx="5" cy="-10" r="2.2" fill="#35E7FF"/>
+      <path d="M0 -28 L0 -38 M0 -38 L-5 -44 M0 -38 L5 -44" fill="none" stroke="#F472B6" stroke-width="3" stroke-linecap="round"/>
+    </g>
+    <polygon points="128,122 160,140 160,176 128,194 96,176 96,140" fill="#0A1020" stroke="url(#neck)" stroke-width="6" stroke-linejoin="round"/>
+    <path d="M117 146 L117 170 M139 146 L139 170 M117 158 L139 158" fill="none" stroke="#E6F1FF" stroke-width="6" stroke-linecap="round"/>
+  </g>
+
+  <text x="640" y="442" text-anchor="middle" font-family="'DejaVu Sans', 'Segoe UI', Arial, sans-serif" font-size="148" font-weight="900" letter-spacing="14" fill="url(#word)">HYDRA</text>
+  <text x="640" y="504" text-anchor="middle" font-family="'DejaVu Sans', 'Segoe UI', Arial, sans-serif" font-size="32" font-weight="700" fill="#E6F1FF">Many heads. One command.</text>
+  <text x="640" y="548" text-anchor="middle" font-family="'DejaVu Sans', 'Segoe UI', Arial, sans-serif" font-size="18" fill="#93A9C8">Every local LLM. Every coding agent. OpenAI, Anthropic, or both.</text>
+  <text x="640" y="606" text-anchor="middle" font-family="'DejaVu Sans', 'Segoe UI', Arial, sans-serif" font-size="15" font-weight="700" letter-spacing="2.5" fill="#7F96B8">GITHUB.COM/SEAN-MCRAE/HYDRA</text>
+</svg>

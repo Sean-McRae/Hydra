@@ -1,0 +1,27 @@
+name: Feature request
+description: Suggest a backend, client, or workflow for Hydra
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      description: Describe the workflow and what is hard today.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: What command or behavior would you like?
+    validations:
+      required: true
+  - type: input
+    id: backend
+    attributes:
+      label: Backend or client
+      description: Name, API flavor (OpenAI, Anthropic, both), and a docs link if relevant.
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
