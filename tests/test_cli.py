@@ -101,6 +101,28 @@ class CliTests(unittest.TestCase):
         self.assertNotIn("second", cfg["providers"])
         self.assertEqual(cfg["active"], "mock")
 
+    def test_use_detects_missing_model(self):
+        add = self.cli(
+            ["add", "detect", "--url", self.mock.base_url, "--no-probe", "--no-activate"]
+        )
+        self.assertEqual(add.returncode, 0, add.stderr)
+        use = self.cli(["use", "detect"])
+        self.assertEqual(use.returncode, 0, use.stderr)
+        self.assertIn("detected model: mock-model", use.stdout)
+        self.assertIn("model: mock-model", use.stdout)
+        cfg = json.loads((Path(self.tmp.name) / "config.json").read_text())
+        self.assertEqual(cfg["providers"]["detect"]["model"], "mock-model")
+
+    def test_launch_refuses_unreachable_provider_without_model(self):
+        add = self.cli(
+            ["add", "dead", "--url", "http://127.0.0.1:9", "--no-probe", "--no-activate"]
+        )
+        self.assertEqual(add.returncode, 0, add.stderr)
+        result = self.cli(["claude", "--provider", "dead", "--dry-run"])
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("unreachable", result.stderr)
+        self.assertIn("hydra use dead", result.stderr)
+
     def test_dry_run_claude_uses_bridge(self):
         result = self.cli(["claude", "--dry-run"])
         self.assertEqual(result.returncode, 0, result.stderr)

@@ -287,7 +287,12 @@ def resolve_model(
     raw = str(requested or "").strip()
 
     if not raw:
-        return default_model
+        if default_model:
+            return default_model
+        raise UnknownModelError(
+            f"Provider '{p.get('id') or p.get('label') or '?'}' has no model set "
+            "and its model list is empty. Check that the endpoint is running, then run `hydra use <provider>`."
+        )
     if not rows:
         return raw
 

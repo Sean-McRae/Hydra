@@ -117,6 +117,7 @@ Agent options:
   --bypass           Skip tool approval prompts (trusted local models)
   --project DIR      Project directory for OpenCode (default: current directory)
   --no-isolate       Do not isolate Claude Code's settings
+  --no-install       Do not auto-install a missing agent CLI
   --dry-run          Show the command and environment without running it
 
 Every agent launch starts the Hydra gateway. Inside the CLI, `/model` lists the
@@ -172,7 +173,7 @@ def print_client_help(client: str) -> None:
         print(f"hydra {client}")
     print()
     print("Usage: hydra " + client + " [--provider ID] [--model ID] [--small ID] [--bypass]")
-    print("       [--dry-run] [--project DIR] [--no-isolate] [-- client args...]")
+    print("       [--dry-run] [--project DIR] [--no-isolate] [--no-install] [-- client args...]")
     print()
     print("Hydra starts the local gateway for every launched CLI. Use `/model` inside")
     print("the CLI to switch between the provider's live models. Limits, output tokens,")
@@ -278,6 +279,10 @@ def parse_launch(argv: Sequence[str]) -> LaunchOptions:
             opts.isolate = False
             i += 1
             continue
+        if arg == "--no-install":
+            opts.no_install = True
+            i += 1
+            continue
         # First unknown argument starts the client's own arguments.
         opts.passthrough = list(argv[i:])
         break
@@ -351,7 +356,7 @@ def _status_block(cfg: Dict[str, Any], offline: bool = False) -> None:
     if installed:
         ui.info("CLI clients installed: " + ", ".join(installed))
     else:
-        ui.info("No supported agent CLI found yet (install Claude Code, Codex, Pi, OMP, OpenCode, Aider, Goose, or Qwen Code).")
+        ui.info("No agent CLI installed yet — run `hydra claude` (or codex, agy, pi, omp, opencode, aider, goose, qwen) to install one.")
 
 
 def cmd_status(args: Sequence[str]) -> int:
@@ -402,11 +407,33 @@ def cmd_use(args: Sequence[str]) -> int:
         names = ", ".join(cfg.get("providers", {})) or "none configured"
         raise HydraError(f"Unknown provider '{pid}'. Available: {names}.")
     cfg["active"] = pid
-    save_config(cfg)
     p = cfg["providers"][pid]
+    endpoint = openai_base(p) if has_openai(p) else anthropic_base(p)
+    reachable = True
+    try:
+        models = fetch_models(p, timeout=6)
+    except ProviderError as exc:
+        reachable = False
+        models = []
+        ui.warn(f"could not reach the endpoint yet: {exc}")
+    if models:
+        if not p.get("model"):
+            p["model"] = models[0]["id"]
+            info = find_model_info(models, p["model"])
+            if info:
+                if not p.get("context_window") and info.get("context"):
+                    p["context_window"] = int(info["context"])
+                if not p.get("max_output") and info.get("max_output"):
+                    p["max_output"] = int(info["max_output"])
+            ui.info(f"detected model: {p['model']}")
+    elif reachable:
+        ui.warn("endpoint is reachable but listed no models; set one with `hydra add " + pid + " --model ID`")
+    save_config(cfg)
     ui.ok(f"active provider: {pid} — {p.get('label', pid)}")
-    ui.info(f"model: {p.get('model') or '(auto)'}")
-    ui.info(f"endpoint: {openai_base(p) if has_openai(p) else anthropic_base(p)}")
+    ui.info(f"model: {p.get('model') or '(not set)'}")
+    ui.info(f"endpoint: {endpoint}")
+    if not reachable and not p.get("model"):
+        ui.warn(f"start the server, then run `hydra use {pid}` again to detect its model")
     return 0
 
 
@@ -533,7 +560,7 @@ def cmd_add(args: Sequence[str]) -> int:
                 if not p.get("max_output") and info.get("max_output"):
                     p["max_output"] = int(info["max_output"])
         elif not p.get("model"):
-            ui.warn("no model selected yet. Add one with `hydra add " + pid + " --url ... --model ID` when the server is up.")
+            ui.warn(f"no model selected yet. Start the server, then run `hydra use {pid}` to detect its model.")
 
     cfg = load_config()
     existed = pid in cfg.setdefault("providers", {})
@@ -696,7 +723,7 @@ def cmd_init(args: Sequence[str]) -> int:
     if installed:
         ui.ok("agent CLIs found: " + ", ".join(installed))
     else:
-        ui.warn("no supported agent CLI found — install one, for example Claude Code, Codex, Pi, or OpenCode")
+        ui.warn("no agent CLI installed yet — run `hydra claude` (or another agent) to install one automatically")
 
     print()
     if providers and cfg.get("active"):
@@ -1055,12 +1082,15 @@ def cmd_home(args: Sequence[str]) -> int:
         return 0
     if choice == "1":
         available = [name for name, meta in CLIENTS.items() if ui.which(meta["binary"])]
+        auto_install = False
         if not available:
-            ui.warn("No supported agent CLI found. Install one, then run `hydra doctor`.")
-            return 0
+            auto_install = True
+            available = list(CLIENTS)
+            ui.info("No agent CLI installed yet — pick one and Hydra will install it now.")
         print()
         for index, name in enumerate(available, 1):
-            print(f"   {index:>2}) {CLIENTS[name]['label']:<12} ({name})")
+            suffix = "  (install on launch)" if auto_install else ""
+            print(f"   {index:>2}) {CLIENTS[name]['label']:<12} ({name}){suffix}")
         try:
             pick = input("  Which CLI? [1]: ").strip() or "1"
         except (EOFError, KeyboardInterrupt):

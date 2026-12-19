@@ -163,6 +163,10 @@ hydra goose           # Goose
 hydra qwen            # Qwen Code
 ```
 
+If an agent CLI is missing, Hydra installs it for you on first launch into
+your home directory (no sudo) and starts it right away. Pass `--no-install` or
+set `HYDRA_NO_AUTO_INSTALL=1` to skip automatic installation.
+
 Add `--bypass` on a trusted local setup to skip per-tool approval prompts. Use
 `--dry-run` to inspect the command and environment first.
 
@@ -347,7 +351,8 @@ Demo notes: [docs/demo.md](docs/demo.md).
 - **Python 3.9 or newer** on Linux or macOS. (Windows has not been tested yet.)
 - `bash`, `curl`, and `tar` for the one-line installer.
 - Any OpenAI-compatible or Anthropic-compatible model server you want to use.
-- One or more agent CLIs of your choice. Hydra does not install them for you.
+- One or more agent CLIs of your choice. Hydra installs a missing CLI per-user
+  on first launch (no sudo).
 
 ## Documentation
 

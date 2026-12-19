@@ -106,4 +106,9 @@ def table(headers: Sequence[str], rows: Iterable[Sequence[str]]) -> None:
 
 
 def which(program: str) -> bool:
-    return bool(shutil.which(program))
+    try:
+        from .install import find_binary
+
+        return bool(find_binary(program))
+    except Exception:
+        return bool(shutil.which(program))

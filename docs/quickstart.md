@@ -112,6 +112,9 @@ agent talks to it.
 
 ## 5. Launch an agent
 
+If the agent CLI is not installed yet, Hydra installs it per-user (no sudo) on
+first launch and continues automatically. Use `--no-install` to disable this.
+
 ```bash
 # Claude Code (Anthropic API through the Hydra gateway)
 hydra claude --bypass

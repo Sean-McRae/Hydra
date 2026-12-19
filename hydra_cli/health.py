@@ -254,7 +254,7 @@ def run_doctor(cfg: Dict[str, Any], provider_id: Optional[str] = None, full: boo
             print(f"  {ui.dim('–')} {meta['label']:<12} {ui.dim('not installed')}")
     if not installed:
         warnings += 1
-        ui.warn("no agent CLIs found yet — install one, for example: npm install -g @anthropic-ai/claude-code")
+        ui.warn("no agent CLI installed yet — run `hydra claude` (or another agent) to install one automatically")
 
     pid: Optional[str] = provider_id
     p: Optional[Dict[str, Any]] = None

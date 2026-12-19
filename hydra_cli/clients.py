@@ -15,6 +15,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from .bridge import BridgeServer
 from .catalog import get_catalog, limits_for, resolve_model
+from .install import augment_path, find_binary, install_cli, manual_install_command
 from .config import (
     HydraError,
     anthropic_base,
@@ -50,6 +51,7 @@ class LaunchOptions:
     bypass: bool = False
     dry_run: bool = False
     isolate: bool = True
+    no_install: bool = False
     project: Optional[str] = None
     passthrough: List[str] = field(default_factory=list)
 
@@ -976,10 +978,19 @@ def launch_client(client: str, cfg: Dict[str, Any], opts: LaunchOptions) -> int:
     pid, p = resolve_target(cfg, opts.provider)
     catalog = get_catalog(p)
     p["_catalog"] = catalog
+    requested_model = opts.model or p.get("model")
+    if not catalog and not requested_model:
+        endpoint = openai_base(p) if has_openai(p) else anthropic_base(p)
+        raise HydraError(
+            f"Provider '{pid}' is unreachable at {endpoint} and has no model saved. "
+            f"Start the server, then run `hydra use {pid}` to detect its model."
+        )
     try:
-        model = resolve_model(p, opts.model or p.get("model"), catalog)
+        model = resolve_model(p, requested_model, catalog)
     except HydraError:
-        model = _resolve_model(p, opts.model)
+        model = _resolve_model(p, requested_model)
+    if not model:
+        raise HydraError(f"Provider '{pid}' has no model set. Run `hydra use {pid}` or pass `--model ID`.")
     p["model"] = model
     small_raw = opts.small or p.get("small_model") or model
     try:
@@ -990,8 +1001,18 @@ def launch_client(client: str, cfg: Dict[str, Any], opts: LaunchOptions) -> int:
     binary = None if client in ("run", "shell") else CLIENTS[client]["binary"]
     if client == "shell":
         binary = os.environ.get("SHELL") or "/bin/bash"
-    if binary and not shutil.which(binary) and not opts.dry_run:
-        raise HydraError(f"{CLIENTS.get(client, {}).get('label', client)} is not installed (`{binary}` not found in PATH).")
+    installed_binary: Optional[Path] = None
+    if client in CLIENTS:
+        installed_binary = find_binary(str(binary))
+        if not installed_binary and not opts.dry_run:
+            label = CLIENTS[client]["label"]
+            manual = manual_install_command(client)
+            if opts.no_install or os.environ.get("HYDRA_NO_AUTO_INSTALL"):
+                hint = f" Install it with: {manual}" if manual else ""
+                raise HydraError(f"{label} is not installed (`{binary}` not found in PATH).{hint}")
+            print(f"  → {label} is not installed — installing it now (once, no sudo)…", file=sys.stderr, flush=True)
+            installed_binary = install_cli(client, str(binary))
+            print(f"  ✓ {label} installed: {installed_binary}", file=sys.stderr, flush=True)
 
     bridge: Optional[BridgeServer] = None
     upstream_protocol = protocol_of(p)
@@ -1056,6 +1077,10 @@ def launch_client(client: str, cfg: Dict[str, Any], opts: LaunchOptions) -> int:
         else:
             gateway_note = f"Hydra gateway: {gateway_url} -> {upstream_desc} ({upstream_protocol}) · model switching, limits, compaction, usage"
         plan.notes.insert(0, gateway_note)
+        plan.env = augment_path(
+            plan.env,
+            extra=str(installed_binary.parent) if installed_binary else None,
+        )
 
         if opts.dry_run:
             print_dry_run(plan)

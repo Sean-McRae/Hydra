@@ -99,6 +99,26 @@ Inspect with:
 curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:PORT/v1/models
 ```
 
+## Provider is unreachable or the model shows `(not set)`
+
+Hydra detects the model when the provider answers. If you added a provider
+while its server was down, start the server and run:
+
+```bash
+hydra use <provider>
+```
+
+This probes the endpoint, saves the first live model, and activates the
+provider. If the endpoint is still unreachable, `hydra <agent>` now stops with
+a clear error instead of launching an agent with an empty model.
+
+## Agent CLI auto-install failed
+
+Hydra installs missing agent CLIs in your home directory without `sudo`. If the
+install fails (for example, no network or no `curl`), the error prints the
+official manual command. Run `hydra <agent> --no-install` to skip automatic
+installation, or set `HYDRA_NO_AUTO_INSTALL=1`.
+
 ## Claude Code says it is using the wrong model or refuses to start
 
 1. Check the provider and model in `hydra status`.

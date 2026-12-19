@@ -2,6 +2,26 @@
 
 All notable changes to Hydra are recorded here.
 
+## [Unreleased]
+
+### Added
+
+- Automatic per-user installation of missing agent CLIs on first launch
+  (`hydra claude`, `hydra codex`, and the other agent commands). Hydra uses the
+  official installer into the home directory, never sudo or a global npm
+  prefix, adds the installed folder to the launch PATH, and falls back to a
+  user-local npm prefix when available. Disable with `--no-install` or
+  `HYDRA_NO_AUTO_INSTALL=1`.
+- `hydra use <provider>` now probes the endpoint and auto-detects/saves a model
+  when none is set. The home menu also offers to install a CLI when none is
+  present.
+
+### Fixed
+
+- Launching an agent against an unreachable provider with no saved model no
+  longer continues with an empty model. Hydra now stops with a clear error and
+  tells you to run `hydra use <provider>` once the server is up.
+
 ## [0.1.0] — 2026-12-19
 
 First public release.
