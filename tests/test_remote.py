@@ -321,6 +321,15 @@ class RemoteTests(unittest.TestCase):
 
 
 class WslHelperTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.env = mock.patch.dict(os.environ, {"HYDRA_HOME": self.temp.name})
+        self.env.start()
+
+    def tearDown(self):
+        self.env.stop()
+        self.temp.cleanup()
+
     def test_wslconfig_creates_section(self):
         text, changed = _set_wslconfig_mirrored("")
         self.assertTrue(changed)
@@ -361,6 +370,54 @@ class WslHelperTests(unittest.TestCase):
             status = wsl_network_status()
         self.assertFalse(status["is_nat"])
         self.assertEqual(status["shared_ips"], ["192.168.68.20"])
+
+    def test_wsl_network_status_does_not_flag_lan_ip_when_host_lookup_fails(self):
+        with mock.patch("hydra_cli.remote.is_wsl", return_value=True), mock.patch(
+            "hydra_cli.remote.all_local_ips", return_value=["192.168.68.79"]
+        ), mock.patch("hydra_cli.remote.windows_host_lan_ips", return_value=[]), mock.patch(
+            "hydra_cli.remote.wsl_networking_mode", return_value=""
+        ):
+            status = wsl_network_status()
+        self.assertFalse(status["is_nat"])
+        with mock.patch("hydra_cli.remote.is_wsl", return_value=True), mock.patch(
+            "hydra_cli.remote.all_local_ips", return_value=["192.168.68.79"]
+        ), mock.patch("hydra_cli.remote.windows_host_lan_ips", return_value=[]), mock.patch(
+            "hydra_cli.remote.wsl_networking_mode", return_value="mirrored"
+        ):
+            status = wsl_network_status()
+        self.assertFalse(status["is_nat"])
+
+    def test_wsl_network_status_nat_without_windows_lookup(self):
+        with mock.patch("hydra_cli.remote.is_wsl", return_value=True), mock.patch(
+            "hydra_cli.remote.all_local_ips", return_value=["172.25.16.223"]
+        ), mock.patch("hydra_cli.remote.windows_host_lan_ips", return_value=[]), mock.patch(
+            "hydra_cli.remote.wsl_networking_mode", return_value=""
+        ):
+            status = wsl_network_status()
+        self.assertTrue(status["is_nat"])
+
+    def test_wsl_firewall_setup_script_includes_hyperv_rule(self):
+        from hydra_cli.remote import WSL_VMCREATOR_ID, _wsl_firewall_setup_script
+
+        script = _wsl_firewall_setup_script(8765, 8766)
+        self.assertIn("New-NetFirewallRule", script)
+        self.assertIn("New-NetFirewallHyperVRule", script)
+        self.assertIn(WSL_VMCREATOR_ID, script)
+        self.assertIn("-LocalPorts 8765", script)
+        self.assertIn("-LocalPorts 8766", script)
+
+    def test_ensure_wsl_firewall_runs_elevated_once_and_marks(self):
+        from hydra_cli.remote import ensure_wsl_firewall
+
+        with mock.patch("hydra_cli.remote.is_wsl", return_value=True), mock.patch(
+            "hydra_cli.remote.wsl_firewall_ready", return_value=False
+        ), mock.patch(
+            "hydra_cli.remote._run_windows_powershell_elevated", return_value={"ok": True}
+        ) as elevated:
+            result = ensure_wsl_firewall(8765, 8766)
+        self.assertTrue(result["ok"])
+        self.assertTrue(result["changed"])
+        elevated.assert_called_once()
 
     def test_wsl_guidance_has_mirrored_and_portproxy_steps(self):
         lines = "\n".join(

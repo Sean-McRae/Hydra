@@ -6,7 +6,7 @@ to the terminal itself, so the full CLI works remotely: the conversation
 history, prompts, slash commands, menus, and full-screen interfaces.
 
 The APK is available from the
-[Hydra Android 0.1.1 release](https://github.com/Sean-McRae/Hydra/releases/tag/android-v0.1.1).
+[Hydra Android 0.1.2 release](https://github.com/Sean-McRae/Hydra/releases/tag/android-v0.1.2).
 
 ## Quick start
 
@@ -72,7 +72,7 @@ Options:
 | `--discovery-port PORT` | UDP discovery port (default `8766`) |
 | `--bind ADDR` | Bind address (default `0.0.0.0`) |
 | `--no-pairing` | Do not require a 6-digit pairing code |
-| `--wsl-mirrored` | Inside WSL: set `networkingMode=mirrored` in the Windows `.wslconfig` and exit |
+| `--wsl-mirrored` | Inside WSL: set `networkingMode=mirrored`, open the Windows and Hyper-V firewall ports, and exit |
 
 Only one session per computer can be remote at a time. Disable the current one
 before enabling another.
@@ -104,9 +104,9 @@ started before this feature existed, or non-interactive runs such as
 ## Android app
 
 The app supports Android 8.0+ (API 26). Download the APK from the
-[Hydra Android 0.1.1 release](https://github.com/Sean-McRae/Hydra/releases/tag/android-v0.1.1)
+[Hydra Android 0.1.2 release](https://github.com/Sean-McRae/Hydra/releases/tag/android-v0.1.2)
 or directly from
-[hydra-android.apk](https://github.com/Sean-McRae/Hydra/releases/download/android-v0.1.1/hydra-android.apk).
+[hydra-android.apk](https://github.com/Sean-McRae/Hydra/releases/download/android-v0.1.2/hydra-android.apk).
 
 - **Local Network** scans UDP discovery on port `8766` across every Wi-Fi
   broadcast address. No IP address is needed.
@@ -134,33 +134,41 @@ It requires Windows 11 22H2 or newer.
    ```
 
    This adds `networkingMode=mirrored` under `[wsl2]` in
-   `C:\Users\<you>\.wslconfig` and keeps a backup as `.wslconfig.hydra-backup`.
-   You can also edit that file by hand:
+   `C:\Users\<you>\.wslconfig` (backup: `.wslconfig.hydra-backup`). It also
+   opens Windows Firewall and the WSL Hyper-V firewall for TCP `8765` and UDP
+   `8766`. Approve the Windows permission prompt once.
+
+   You can also edit `.wslconfig` by hand and run the firewall commands in an
+   Admin PowerShell:
 
    ```ini
    [wsl2]
    networkingMode=mirrored
    ```
 
-2. In Windows PowerShell run:
+   ```powershell
+   New-NetFirewallRule -DisplayName "Hydra Remote" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 8765 -Profile Private
+   New-NetFirewallRule -DisplayName "Hydra Remote Discovery" -Direction Inbound -Action Allow -Protocol UDP -LocalPort 8766 -Profile Private
+   New-NetFirewallHyperVRule -Name "Hydra Remote WSL TCP" -DisplayName "Hydra Remote" -Direction Inbound -Action Allow -VMCreatorId "{40E0AC32-46A5-438A-A0B2-2B479E8F2E90}" -Protocol TCP -LocalPorts 8765
+   New-NetFirewallHyperVRule -Name "Hydra Remote WSL UDP" -DisplayName "Hydra Remote Discovery" -Direction Inbound -Action Allow -VMCreatorId "{40E0AC32-46A5-438A-A0B2-2B479E8F2E90}" -Protocol UDP -LocalPorts 8766
+   ```
+
+   The Hyper-V firewall rules are required in mirrored mode. Windows Firewall
+   alone does not let LAN traffic reach the WSL network.
+
+2. If Hydra changed `.wslconfig`, restart WSL from Windows PowerShell:
 
    ```powershell
    wsl --shutdown
    ```
 
-3. Allow Hydra through Windows Firewall (Admin PowerShell, once):
+3. Reopen WSL, start your Hydra session, and run `hydra remote`. Hydra opens
+   the Windows firewall automatically if it is missing. The printed address is
+   the Windows LAN address, and **Local Network** discovers the session like any
+   other Linux host.
 
-   ```powershell
-   New-NetFirewallRule -DisplayName "Hydra Remote" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 8765 -Profile Private
-   New-NetFirewallRule -DisplayName "Hydra Remote Discovery" -Direction Inbound -Action Allow -Protocol UDP -LocalPort 8766 -Profile Private
-   ```
-
-4. Reopen WSL, start your Hydra session, and run `hydra remote` again. The
-   printed address is now the Windows LAN address, and **Local Network** discovers
-   the session like any other Linux host.
-
-If Windows Firewall is on a Public profile, either switch that Wi-Fi profile to
-Private or add the rules for the profile you use.
+If Windows is on a Public network profile, the rules Hydra adds work on every
+profile.
 
 ### Fallback without mirrored networking
 
@@ -183,8 +191,10 @@ needs no setup.
 **Local Network finds nothing when Hydra runs in WSL**
 
 - WSL2 NAT hides the session from the LAN. See [WSL networking](#wsl-windows-subsystem-for-linux).
-- Run `hydra remote --wsl-mirrored`, run `wsl --shutdown` in Windows, and start
-  the session again.
+- Run `hydra remote --wsl-mirrored`, approve the Windows firewall prompt, run
+  `wsl --shutdown` if WSL was switched, then start the session and run
+  `hydra remote` again. In mirrored mode, the WSL Hyper-V firewall blocks the
+  ports until this rule exists.
 
 **`hydra remote --list` shows no sessions**
 

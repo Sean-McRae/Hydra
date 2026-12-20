@@ -283,7 +283,7 @@ def _windows_interop_commands() -> List[str]:
     return commands
 
 
-def _run_windows_powershell(script: str, timeout: float = 5.0) -> str:
+def _run_windows_powershell(script: str, timeout: float = 12.0) -> str:
     if not is_wsl():
         return ""
     for exe in _windows_interop_commands():
@@ -291,15 +291,16 @@ def _run_windows_powershell(script: str, timeout: float = 5.0) -> str:
             continue
         try:
             result = subprocess.run(
-                [exe, "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", script],
+                [exe, "-NoProfile", "-NonInteractive", "-NoLogo", "-WindowStyle", "Hidden", "-Command", script],
                 capture_output=True,
-                text=True,
+                encoding="utf-8",
+                errors="replace",
                 timeout=timeout,
                 check=False,
             )
-        except (OSError, subprocess.SubprocessError):
+        except (OSError, subprocess.SubprocessError, UnicodeError):
             continue
-        if result.returncode == 0 and result.stdout.strip():
+        if result.returncode == 0 and (result.stdout or "").strip():
             return result.stdout
     return ""
 
@@ -315,18 +316,23 @@ def is_wsl() -> bool:
     return "microsoft" in release or "wsl" in release
 
 
-def windows_host_lan_ips(timeout: float = 5.0) -> List[str]:
+def windows_host_lan_ips(timeout: float = 12.0) -> List[str]:
     """Return the Windows host's LAN IPv4 addresses when running in WSL."""
     if not is_wsl():
         return []
     script = (
-        "$a = @(); "
-        "try { $a = Get-NetIPConfiguration | Where-Object { $_.IPv4DefaultGateway -ne $null } "
-        "| ForEach-Object { $_.IPv4Address.IPAddress } } catch {}; "
-        "if (-not $a) { try { $a = Get-WmiObject Win32_NetworkAdapterConfiguration "
+        "$ErrorActionPreference='SilentlyContinue'; "
+        "$ips = @(); "
+        "$ips += Get-NetIPConfiguration | Where-Object { $_.IPv4DefaultGateway } "
+        "| ForEach-Object { $_.IPv4Address } | ForEach-Object { $_.IPAddress }; "
+        "if (-not $ips) { $ips += Get-NetIPAddress -AddressFamily IPv4 "
+        "| Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' "
+        "-and $_.InterfaceAlias -notmatch 'vEthernet|WSL|Docker|Hyper-V|Loopback' } "
+        "| ForEach-Object { $_.IPAddress } }; "
+        "if (-not $ips) { $ips += Get-WmiObject Win32_NetworkAdapterConfiguration "
         "-Filter 'IPEnabled=True' | Where-Object { $_.DefaultIPGateway } "
-        "| ForEach-Object { $_.IPAddress } } catch {} }; "
-        "$a | Where-Object { $_ } | Select-Object -Unique"
+        "| ForEach-Object { $_.IPAddress } }; "
+        "$ips | Where-Object { $_ } | Select-Object -Unique"
     )
     output = _run_windows_powershell(script, timeout=timeout)
     addresses: List[str] = []
@@ -343,20 +349,197 @@ def windows_host_lan_ips(timeout: float = 5.0) -> List[str]:
     return addresses
 
 
+WSL_NAT_NETWORK = ipaddress.IPv4Network("172.16.0.0/12")
+WSL_VMCREATOR_ID = "{40E0AC32-46A5-438A-A0B2-2B479E8F2E90}"
+
+
+def wsl_networking_mode() -> str:
+    """Return the WSL networking mode when wslinfo can report it."""
+    if not is_wsl():
+        return ""
+    exe = shutil.which("wslinfo")
+    if not exe:
+        return ""
+    try:
+        result = subprocess.run(
+            [exe, "--networking-mode"],
+            capture_output=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=2.0,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    mode = (result.stdout or "").strip().lower().splitlines()[0] if (result.stdout or "").strip() else ""
+    return mode if mode in ("nat", "mirrored", "bridged", "virtioproxy", "consomme") else ""
+
+
+def _looks_like_wsl_nat_ip(address: str) -> bool:
+    try:
+        return ipaddress.IPv4Address(address) in WSL_NAT_NETWORK
+    except ipaddress.AddressValueError:
+        return False
+
+
 def wsl_network_status() -> Dict[str, Any]:
     """Describe whether this WSL instance has LAN-visible addresses."""
     if not is_wsl():
-        return {"is_wsl": False, "is_nat": False, "local_ips": [], "windows_lan_ips": [], "shared_ips": []}
+        return {
+            "is_wsl": False,
+            "is_nat": False,
+            "mode": "",
+            "local_ips": [],
+            "windows_lan_ips": [],
+            "shared_ips": [],
+        }
     local_ips = [ip for ip in all_local_ips() if not ip.startswith("127.")]
     host_ips = windows_host_lan_ips()
     shared = [ip for ip in local_ips if ip in set(host_ips)]
+    mode = wsl_networking_mode()
+    if mode in ("mirrored", "bridged", "virtioproxy", "consomme") or shared:
+        is_nat = False
+    elif mode == "nat" or host_ips:
+        is_nat = bool(local_ips)
+    else:
+        # The Windows query failed. Do not mislabel a LAN-style address as NAT:
+        # WSL2 NAT normally uses a private 172.16.0.0/12 address.
+        is_nat = bool(local_ips) and all(_looks_like_wsl_nat_ip(ip) for ip in local_ips)
     return {
         "is_wsl": True,
-        "is_nat": bool(local_ips) and not shared,
+        "is_nat": is_nat,
+        "mode": mode,
         "local_ips": local_ips,
         "windows_lan_ips": host_ips,
         "shared_ips": shared,
     }
+
+
+def _firewall_rule_names(port: int, discovery_port: int) -> Dict[str, str]:
+    return {
+        "tcp": f"Hydra Remote TCP {port}",
+        "udp": f"Hydra Remote UDP {discovery_port}",
+        "hyperv_tcp": f"Hydra Remote WSL TCP {port}",
+        "hyperv_udp": f"Hydra Remote WSL UDP {discovery_port}",
+    }
+
+
+def _wsl_firewall_marker_path() -> Path:
+    return config_dir() / "wsl-firewall.json"
+
+
+def _wsl_firewall_marked(port: int, discovery_port: int) -> bool:
+    data = _read_json(_wsl_firewall_marker_path()) or {}
+    try:
+        return int(data.get("port")) == int(port) and int(data.get("discovery_port")) == int(discovery_port)
+    except (TypeError, ValueError):
+        return False
+
+
+def _mark_wsl_firewall(port: int, discovery_port: int) -> None:
+    try:
+        _write_json(
+            _wsl_firewall_marker_path(),
+            {"port": int(port), "discovery_port": int(discovery_port), "updated_at": time.time()},
+        )
+    except OSError:
+        pass
+
+
+def wsl_firewall_ready(port: int = DEFAULT_PORT, discovery_port: int = DEFAULT_DISCOVERY_PORT, timeout: float = 12.0) -> bool:
+    """Return True when Windows and Hyper-V firewall rules allow Hydra Remote."""
+    if not is_wsl():
+        return True
+    if _wsl_firewall_marked(port, discovery_port):
+        return True
+    names = _firewall_rule_names(port, discovery_port)
+    script = (
+        "$ErrorActionPreference='SilentlyContinue'; "
+        "$ready = $true; "
+        f"if (-not (Get-NetFirewallRule -Name '{names['tcp']}')) {{ $ready = $false }}; "
+        f"if (-not (Get-NetFirewallRule -Name '{names['udp']}')) {{ $ready = $false }}; "
+        "if (Get-Command Get-NetFirewallHyperVRule -ErrorAction SilentlyContinue) { "
+        f"  if (-not (Get-NetFirewallHyperVRule -Name '{names['hyperv_tcp']}')) {{ $ready = $false }}; "
+        f"  if (-not (Get-NetFirewallHyperVRule -Name '{names['hyperv_udp']}')) {{ $ready = $false }}; "
+        "}; "
+        "if ($ready) { 'ready' } else { 'missing' }"
+    )
+    output = _run_windows_powershell(script, timeout=timeout)
+    if "ready" in output.split():
+        _mark_wsl_firewall(port, discovery_port)
+        return True
+    return False
+
+
+def _wsl_firewall_setup_script(port: int, discovery_port: int) -> str:
+    names = _firewall_rule_names(port, discovery_port)
+    return (
+        "$ErrorActionPreference='Stop'; "
+        "try { "
+        f"  Remove-NetFirewallRule -Name '{names['tcp']}' -ErrorAction SilentlyContinue; "
+        f"  Remove-NetFirewallRule -Name '{names['udp']}' -ErrorAction SilentlyContinue; "
+        f"  New-NetFirewallRule -Name '{names['tcp']}' -DisplayName 'Hydra Remote' -Direction Inbound "
+        "-Action Allow -Protocol TCP -LocalPort " + str(int(port)) + " -Profile Any | Out-Null; "
+        f"  New-NetFirewallRule -Name '{names['udp']}' -DisplayName 'Hydra Remote Discovery' -Direction Inbound "
+        "-Action Allow -Protocol UDP -LocalPort " + str(int(discovery_port)) + " -Profile Any | Out-Null; "
+        "  if (Get-Command New-NetFirewallHyperVRule -ErrorAction SilentlyContinue) { "
+        "    try { "
+        f"      Remove-NetFirewallHyperVRule -Name '{names['hyperv_tcp']}' -ErrorAction SilentlyContinue; "
+        f"      Remove-NetFirewallHyperVRule -Name '{names['hyperv_udp']}' -ErrorAction SilentlyContinue; "
+        f"      New-NetFirewallHyperVRule -Name '{names['hyperv_tcp']}' -DisplayName 'Hydra Remote' "
+        "-Direction Inbound -Action Allow -VMCreatorId '" + WSL_VMCREATOR_ID + "' -Protocol TCP -LocalPorts " + str(int(port)) + " | Out-Null; "
+        f"      New-NetFirewallHyperVRule -Name '{names['hyperv_udp']}' -DisplayName 'Hydra Remote Discovery' "
+        "-Direction Inbound -Action Allow -VMCreatorId '" + WSL_VMCREATOR_ID + "' -Protocol UDP -LocalPorts " + str(int(discovery_port)) + " | Out-Null; "
+        "    } catch {}; "
+        "  }; "
+        "  exit 0; "
+        "} catch { exit 1 }"
+    )
+
+
+def _run_windows_powershell_elevated(script: str, timeout: float = 120.0) -> Dict[str, Any]:
+    """Run a PowerShell script on Windows with one UAC prompt."""
+    if not is_wsl():
+        return {"ok": False, "error": "Not running in WSL."}
+    encoded = base64.b64encode(script.encode("utf-16-le")).decode("ascii")
+    launcher = (
+        "$ErrorActionPreference='Stop'; "
+        "$p = Start-Process -FilePath 'powershell.exe' -Verb RunAs -Wait -PassThru "
+        "-WindowStyle Hidden -ArgumentList '-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-EncodedCommand','"
+        + encoded
+        + "'; exit $p.ExitCode"
+    )
+    for exe in _windows_interop_commands():
+        if not exe.lower().endswith("powershell.exe"):
+            continue
+        try:
+            result = subprocess.run(
+                [exe, "-NoProfile", "-NonInteractive", "-NoLogo", "-Command", launcher],
+                capture_output=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=timeout,
+                check=False,
+            )
+        except (OSError, subprocess.SubprocessError, UnicodeError):
+            continue
+        return {"ok": result.returncode == 0, "error": (result.stderr or "").strip()}
+    return {"ok": False, "error": "PowerShell is not available from WSL."}
+
+
+def ensure_wsl_firewall(port: int = DEFAULT_PORT, discovery_port: int = DEFAULT_DISCOVERY_PORT, announce=None) -> Dict[str, Any]:
+    """Make sure Windows and Hyper-V firewall allow Hydra Remote from WSL."""
+    if not is_wsl():
+        return {"ok": True, "changed": False}
+    if wsl_firewall_ready(port, discovery_port):
+        return {"ok": True, "changed": False}
+    if callable(announce):
+        announce()
+    result = _run_windows_powershell_elevated(_wsl_firewall_setup_script(port, discovery_port))
+    if result.get("ok"):
+        _mark_wsl_firewall(port, discovery_port)
+        return {"ok": True, "changed": True}
+    return {"ok": False, "changed": False, "error": str(result.get("error") or "")}
 
 
 def wsl_remote_guidance(
@@ -378,9 +561,11 @@ def wsl_remote_guidance(
         "  1. Run: hydra remote --wsl-mirrored   (or add [wsl2] networkingMode=mirrored to C:\\Users\\<you>\\.wslconfig)",
         "  2. In Windows PowerShell run: wsl --shutdown",
         "  3. Reopen WSL, start your Hydra session, and run: hydra remote",
-        "  Allow the ports in Windows Firewall (Admin PowerShell):",
+        "  Hydra opens the Windows firewall for you with one permission prompt (TCP + UDP, host + Hyper-V):",
         f'    New-NetFirewallRule -DisplayName "Hydra Remote" -Direction Inbound -Action Allow -Protocol TCP -LocalPort {port} -Profile Private',
         f'    New-NetFirewallRule -DisplayName "Hydra Remote Discovery" -Direction Inbound -Action Allow -Protocol UDP -LocalPort {discovery_port} -Profile Private',
+        f"    New-NetFirewallHyperVRule -Name 'Hydra Remote WSL TCP' -DisplayName 'Hydra Remote' -Direction Inbound -Action Allow -VMCreatorId '{WSL_VMCREATOR_ID}' -Protocol TCP -LocalPorts {port}",
+        f"    New-NetFirewallHyperVRule -Name 'Hydra Remote WSL UDP' -DisplayName 'Hydra Remote Discovery' -Direction Inbound -Action Allow -VMCreatorId '{WSL_VMCREATOR_ID}' -Protocol UDP -LocalPorts {discovery_port}",
         "",
         "Without mirrored networking (manual address only; Local Network scan still needs mirrored networking):",
         "  In Admin PowerShell on Windows:",

@@ -45,9 +45,11 @@ from .health import run_doctor, run_test
 from .remote import (
     DEFAULT_DISCOVERY_PORT,
     DEFAULT_PORT,
+    WSL_VMCREATOR_ID,
     configure_wsl_mirrored,
     disable_session_remote,
     enable_session_remote,
+    ensure_wsl_firewall,
     format_pairing_code,
     is_wsl,
     list_live_sessions,
@@ -1187,20 +1189,40 @@ def cmd_remote(args: Sequence[str]) -> int:
     if opts.get("--wsl-mirrored"):
         if not is_wsl():
             raise HydraError("--wsl-mirrored is only available inside WSL.")
+        try:
+            wsl_port = int(opts.get("--port", DEFAULT_PORT))
+            wsl_discovery_port = int(opts.get("--discovery-port", DEFAULT_DISCOVERY_PORT))
+        except (TypeError, ValueError) as exc:
+            raise HydraError("--port and --discovery-port must be numbers.") from exc
         info = configure_wsl_mirrored()
         print()
         if info.get("changed"):
             ui.ok(f"WSL mirrored networking enabled in {info.get('path')}")
             if info.get("backup"):
                 ui.info(f"Previous config backed up to {info.get('backup')}")
+        else:
+            ui.info(f"WSL mirrored networking is already set in {info.get('path')}")
+        firewall = ensure_wsl_firewall(
+            wsl_port,
+            wsl_discovery_port,
+            announce=lambda: ui.info("Opening Windows firewall for Hydra Remote — approve the Windows prompt once."),
+        )
+        if firewall.get("ok") and firewall.get("changed"):
+            ui.ok(f"Windows firewall opened for TCP {wsl_port} and UDP {wsl_discovery_port}")
+        elif firewall.get("ok"):
+            ui.ok("Windows firewall already allows Hydra Remote")
+        else:
+            ui.warn("Windows firewall was not updated (permission prompt dismissed?). Run as Admin PowerShell:")
+            print(f'    New-NetFirewallRule -DisplayName "Hydra Remote" -Direction Inbound -Action Allow -Protocol TCP -LocalPort {wsl_port} -Profile Any')
+            print(f'    New-NetFirewallRule -DisplayName "Hydra Remote Discovery" -Direction Inbound -Action Allow -Protocol UDP -LocalPort {wsl_discovery_port} -Profile Any')
+            print(f"    New-NetFirewallHyperVRule -Name 'Hydra Remote WSL TCP' -DisplayName 'Hydra Remote' -Direction Inbound -Action Allow -VMCreatorId '{WSL_VMCREATOR_ID}' -Protocol TCP -LocalPorts {wsl_port}")
+            print(f"    New-NetFirewallHyperVRule -Name 'Hydra Remote WSL UDP' -DisplayName 'Hydra Remote Discovery' -Direction Inbound -Action Allow -VMCreatorId '{WSL_VMCREATOR_ID}' -Protocol UDP -LocalPorts {wsl_discovery_port}")
+        needs_restart = bool(info.get("changed")) or wsl_network_status().get("is_nat")
+        if needs_restart:
             ui.info("Restart WSL from Windows PowerShell: wsl --shutdown")
             ui.info("Then reopen WSL, start your Hydra session, and run `hydra remote` again.")
         else:
-            ui.info(f"WSL mirrored networking is already set in {info.get('path')}")
-        ui.info("Allow Hydra through Windows Firewall (Admin PowerShell):")
-        print('    New-NetFirewallRule -DisplayName "Hydra Remote" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 8765 -Profile Private')
-        print('    New-NetFirewallRule -DisplayName "Hydra Remote Discovery" -Direction Inbound -Action Allow -Protocol UDP -LocalPort 8766 -Profile Private')
-        ui.info("Mirrored networking needs Windows 11 22H2 or newer. Otherwise use the portproxy steps printed by `hydra remote`.")
+            ui.info("Run `hydra remote` in your session terminal, then open Hydra Android → Local Network.")
         print()
         return 0
     sessions = list_live_sessions()
@@ -1281,6 +1303,24 @@ def cmd_remote(args: Sequence[str]) -> int:
         ):
             print(line)
         print()
+    elif status.get("is_wsl"):
+        bind = str(opts.get("--bind") or "0.0.0.0")
+        if bind not in ("127.0.0.1", "localhost", "::1"):
+            firewall = ensure_wsl_firewall(
+                port,
+                discovery_port,
+                announce=lambda: ui.info("Opening Windows firewall for Hydra Remote — approve the Windows prompt once."),
+            )
+            if firewall.get("ok") and firewall.get("changed"):
+                ui.ok(f"Windows firewall opened for TCP {port} and UDP {discovery_port}")
+                print()
+            elif not firewall.get("ok"):
+                ui.warn("Windows firewall may block the phone. Allow Hydra Remote in Admin PowerShell:")
+                print(f'    New-NetFirewallRule -DisplayName "Hydra Remote" -Direction Inbound -Action Allow -Protocol TCP -LocalPort {port} -Profile Any')
+                print(f'    New-NetFirewallRule -DisplayName "Hydra Remote Discovery" -Direction Inbound -Action Allow -Protocol UDP -LocalPort {discovery_port} -Profile Any')
+                print(f"    New-NetFirewallHyperVRule -Name 'Hydra Remote WSL TCP' -DisplayName 'Hydra Remote' -Direction Inbound -Action Allow -VMCreatorId '{WSL_VMCREATOR_ID}' -Protocol TCP -LocalPorts {port}")
+                print(f"    New-NetFirewallHyperVRule -Name 'Hydra Remote WSL UDP' -DisplayName 'Hydra Remote Discovery' -Direction Inbound -Action Allow -VMCreatorId '{WSL_VMCREATOR_ID}' -Protocol UDP -LocalPorts {discovery_port}")
+                print()
     return 0
 
 

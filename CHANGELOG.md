@@ -48,6 +48,14 @@ All notable changes to Hydra are recorded here.
 
 ### Fixed
 
+- Hydra Remote now works from WSL with mirrored networking. `hydra remote` and
+  `hydra remote --wsl-mirrored` open both the Windows firewall and the WSL
+  Hyper-V firewall (TCP `8765` and UDP `8766`) with one Windows permission
+  prompt, and use a longer, more reliable Windows LAN address lookup.
+- WSL NAT detection no longer mislabels a LAN-visible `192.168.x.x` address as
+  NAT when the Windows host lookup fails.
+- Hydra Android holds a Wi-Fi multicast lock while scanning, so local network
+  discovery works on phones that filter broadcast traffic in sleep mode.
 - Launching an agent against an unreachable provider with no saved model no
   longer continues with an empty model. Hydra now stops with a clear error and
   tells you to run `hydra use <provider>` once the server is up.
