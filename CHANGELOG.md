@@ -53,6 +53,11 @@ All notable changes to Hydra are recorded here.
 - Hydra Android 0.3.1 keeps long chats usable: token-aware context budgets,
   automatic and manual compaction with an expandable summary card, restored
   active chats and interrupted-reply drafts, and retry for failed replies.
+- Hydra Android 0.3.2 uses the model's full context window (it reads `/health`
+  too; Crucible's 524,288 window gives a 471,860-token budget) and gives the
+  model automatic web tools: `web_search` and `fetch_url` run on their own when
+  needed, return readable page text instead of only links, fall back from
+  DuckDuckGo to Bing to Wikipedia, and save sources with the reply.
 
 
 ### Changed

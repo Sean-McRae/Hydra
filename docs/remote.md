@@ -6,7 +6,7 @@ to the terminal itself, so the full CLI works remotely: the conversation
 history, prompts, slash commands, menus, and full-screen interfaces.
 
 The APK is available from the
-[Hydra Android 0.3.1 release](https://github.com/Sean-McRae/Hydra/releases/tag/android-v0.3.1).
+[Hydra Android 0.3.2 release](https://github.com/Sean-McRae/Hydra/releases/tag/android-v0.3.2).
 
 ## Quick start
 
@@ -34,7 +34,7 @@ The APK is available from the
    prompt or slash command. Use the key row for Esc, Tab, Ctrl+C, Enter, and the
    arrow keys.
 
-### Chat and Remote (Hydra Android 0.3.1)
+### Chat and Remote (Hydra Android 0.3.2)
 
 The app opens straight into **Chat**. On Wi-Fi it scans the phone's subnet for
 a model server (Hydra gateway `8731`, Hydra proxy `8002`, llama.cpp `8003`,
@@ -126,9 +126,9 @@ started before this feature existed, or non-interactive runs such as
 ## Android app
 
 The app supports Android 8.0+ (API 26). Download the APK from the
-[Hydra Android 0.3.1 release](https://github.com/Sean-McRae/Hydra/releases/tag/android-v0.3.1)
+[Hydra Android 0.3.2 release](https://github.com/Sean-McRae/Hydra/releases/tag/android-v0.3.2)
 or directly from
-[hydra-android.apk](https://github.com/Sean-McRae/Hydra/releases/download/android-v0.3.1/hydra-android.apk).
+[hydra-android.apk](https://github.com/Sean-McRae/Hydra/releases/download/android-v0.3.2/hydra-android.apk).
 
 - **Chat** opens straight into a chat. On Wi-Fi it scans the phone's subnet for
   the Hydra gateway (`8731`), Hydra proxy (`8002`), llama.cpp (`8003`), Ollama
