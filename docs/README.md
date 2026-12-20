@@ -1,7 +1,9 @@
 # Hydra documentation
 
 Start with the [project README](../README.md) for the overview and install
-one-liner. These guides go deeper.
+one-liner. These guides go deeper. The companion Android app has its own
+branded guide and APK download at [Hydra Android](android.html)
+([`index.html`](index.html) also has the download at the top).
 
 | Guide | Read this when |
 |---|---|
@@ -14,6 +16,8 @@ one-liner. These guides go deeper.
 | [Troubleshooting](troubleshooting.md) | Something failed and you need a diagnosis path |
 | [Demo](demo.md) | You want to run or regenerate the demo and screenshots |
 | [Branding](branding.md) | You need the logo, colors, typography, or voice rules |
+| [Hydra Remote and Android](remote.md) | You want to control a live Hydra session from an Android phone |
+| [Hydra Android guide](android.html) | You want the APK download, full app walkthrough, protocol details, security, and FAQ |
 
 The rendered landing page is [docs/index.html](index.html). It works as a
 GitHub Pages site with no build step.

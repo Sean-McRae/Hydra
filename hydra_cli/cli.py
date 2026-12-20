@@ -6,6 +6,7 @@ import os
 import stat
 import sys
 import time
+import urllib.parse
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
@@ -44,10 +45,14 @@ from .health import run_doctor, run_test
 from .remote import (
     DEFAULT_DISCOVERY_PORT,
     DEFAULT_PORT,
+    configure_wsl_mirrored,
     disable_session_remote,
     enable_session_remote,
     format_pairing_code,
+    is_wsl,
     list_live_sessions,
+    wsl_network_status,
+    wsl_remote_guidance,
 )
 from .update import update_hydra
 from .usage import read_usage, reset_usage
@@ -141,7 +146,7 @@ COMMAND_HELP: Dict[str, Tuple[str, str, List[str]]] = {
         ["--check       report whether an update is available without installing it"],
     ),
     "remote": (
-        "Usage: hydra remote [session-id] [--list] [--off] [--port PORT] [--discovery-port PORT] [--no-pairing]",
+        "Usage: hydra remote [session-id] [--list] [--off] [--port PORT] [--discovery-port PORT] [--no-pairing] [--wsl-mirrored]",
         "Expose a live Hydra-launched session to Hydra Android on the local network.",
         [
             "session-id         session to enable (pick from a menu when omitted)",
@@ -151,6 +156,7 @@ COMMAND_HELP: Dict[str, Tuple[str, str, List[str]]] = {
             "--discovery-port N UDP discovery port (default 8766)",
             "--bind ADDR        bind address (default 0.0.0.0)",
             "--no-pairing       do not require a 6-digit pairing code",
+            "--wsl-mirrored     configure WSL mirrored networking for LAN access (run inside WSL)",
         ],
     ),
     "install": (
@@ -1174,10 +1180,29 @@ def cmd_remote(args: Sequence[str]) -> int:
     opts, positional = parse_options(
         args,
         value={"--port", "--discovery-port", "--bind"},
-        boolean={"--list", "--off", "--no-pairing"},
+        boolean={"--list", "--off", "--no-pairing", "--wsl-mirrored"},
     )
     if len(positional) > 1:
         raise HydraError("Usage: hydra remote [session-id] [--list] [--off]")
+    if opts.get("--wsl-mirrored"):
+        if not is_wsl():
+            raise HydraError("--wsl-mirrored is only available inside WSL.")
+        info = configure_wsl_mirrored()
+        print()
+        if info.get("changed"):
+            ui.ok(f"WSL mirrored networking enabled in {info.get('path')}")
+            if info.get("backup"):
+                ui.info(f"Previous config backed up to {info.get('backup')}")
+            ui.info("Restart WSL from Windows PowerShell: wsl --shutdown")
+            ui.info("Then reopen WSL, start your Hydra session, and run `hydra remote` again.")
+        else:
+            ui.info(f"WSL mirrored networking is already set in {info.get('path')}")
+        ui.info("Allow Hydra through Windows Firewall (Admin PowerShell):")
+        print('    New-NetFirewallRule -DisplayName "Hydra Remote" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 8765 -Profile Private')
+        print('    New-NetFirewallRule -DisplayName "Hydra Remote Discovery" -Direction Inbound -Action Allow -Protocol UDP -LocalPort 8766 -Profile Private')
+        ui.info("Mirrored networking needs Windows 11 22H2 or newer. Otherwise use the portproxy steps printed by `hydra remote`.")
+        print()
+        return 0
     sessions = list_live_sessions()
     if opts.get("--list"):
         if not sessions:
@@ -1245,6 +1270,17 @@ def cmd_remote(args: Sequence[str]) -> int:
     print(f"    Discovery     UDP {remote.get('discovery_port')} — Hydra Android finds it with Local Network")
     print(f"    Stop remote   hydra remote --off {record.get('id')}")
     print()
+    status = wsl_network_status()
+    if status.get("is_wsl") and status.get("is_nat"):
+        wsl_host = urllib.parse.urlparse(str(remote.get("url") or "")).hostname or None
+        for line in wsl_remote_guidance(
+            port=port,
+            discovery_port=discovery_port,
+            wsl_host=wsl_host,
+            windows_lan_ips=status.get("windows_lan_ips") or [],
+        ):
+            print(line)
+        print()
     return 0
 
 

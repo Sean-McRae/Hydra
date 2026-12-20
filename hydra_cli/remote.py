@@ -13,8 +13,10 @@ import errno
 import fcntl
 import hashlib
 import hmac
+import ipaddress
 import json
 import os
+import re
 import pty
 import queue
 import secrets
@@ -24,6 +26,7 @@ import signal
 import socket
 import stat
 import struct
+import subprocess
 import sys
 import termios
 import tempfile
@@ -254,10 +257,310 @@ def all_local_ips() -> List[str]:
     return addresses or ["127.0.0.1"]
 
 
+# ---------------------------------------------------------------------------
+# WSL networking helpers
+#
+# WSL2 uses a private NAT network by default.  Its Linux IP (usually
+# 172.x.x.x) is not on the Wi-Fi/Ethernet network, so a phone cannot reach it
+# and UDP discovery never leaves the Windows host.  Mirrored networking makes
+# WSL share the Windows LAN interfaces; until it is enabled, Hydra can only
+# explain the forwarding workaround.
+# ---------------------------------------------------------------------------
+
+
+def _windows_interop_commands() -> List[str]:
+    commands: List[str] = []
+    for name in ("powershell.exe", "cmd.exe"):
+        found = shutil.which(name)
+        if found and found not in commands:
+            commands.append(found)
+    for path in (
+        "/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe",
+        "/mnt/c/Windows/System32/cmd.exe",
+    ):
+        if os.path.exists(path) and path not in commands:
+            commands.append(path)
+    return commands
+
+
+def _run_windows_powershell(script: str, timeout: float = 5.0) -> str:
+    if not is_wsl():
+        return ""
+    for exe in _windows_interop_commands():
+        if not exe.lower().endswith("powershell.exe"):
+            continue
+        try:
+            result = subprocess.run(
+                [exe, "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", script],
+                capture_output=True,
+                text=True,
+                timeout=timeout,
+                check=False,
+            )
+        except (OSError, subprocess.SubprocessError):
+            continue
+        if result.returncode == 0 and result.stdout.strip():
+            return result.stdout
+    return ""
+
+
+def is_wsl() -> bool:
+    """Return True inside WSL1 or WSL2."""
+    if os.environ.get("WSL_DISTRO_NAME") or os.environ.get("WSL_INTEROP"):
+        return True
+    try:
+        release = Path("/proc/sys/kernel/osrelease").read_text(encoding="utf-8", errors="replace").lower()
+    except OSError:
+        release = ""
+    return "microsoft" in release or "wsl" in release
+
+
+def windows_host_lan_ips(timeout: float = 5.0) -> List[str]:
+    """Return the Windows host's LAN IPv4 addresses when running in WSL."""
+    if not is_wsl():
+        return []
+    script = (
+        "$a = @(); "
+        "try { $a = Get-NetIPConfiguration | Where-Object { $_.IPv4DefaultGateway -ne $null } "
+        "| ForEach-Object { $_.IPv4Address.IPAddress } } catch {}; "
+        "if (-not $a) { try { $a = Get-WmiObject Win32_NetworkAdapterConfiguration "
+        "-Filter 'IPEnabled=True' | Where-Object { $_.DefaultIPGateway } "
+        "| ForEach-Object { $_.IPAddress } } catch {} }; "
+        "$a | Where-Object { $_ } | Select-Object -Unique"
+    )
+    output = _run_windows_powershell(script, timeout=timeout)
+    addresses: List[str] = []
+    for line in output.splitlines():
+        try:
+            address = ipaddress.IPv4Address(line.strip())
+        except ipaddress.AddressValueError:
+            continue
+        if address.is_loopback or address.is_link_local or address.is_multicast:
+            continue
+        text = str(address)
+        if text not in addresses:
+            addresses.append(text)
+    return addresses
+
+
+def wsl_network_status() -> Dict[str, Any]:
+    """Describe whether this WSL instance has LAN-visible addresses."""
+    if not is_wsl():
+        return {"is_wsl": False, "is_nat": False, "local_ips": [], "windows_lan_ips": [], "shared_ips": []}
+    local_ips = [ip for ip in all_local_ips() if not ip.startswith("127.")]
+    host_ips = windows_host_lan_ips()
+    shared = [ip for ip in local_ips if ip in set(host_ips)]
+    return {
+        "is_wsl": True,
+        "is_nat": bool(local_ips) and not shared,
+        "local_ips": local_ips,
+        "windows_lan_ips": host_ips,
+        "shared_ips": shared,
+    }
+
+
+def wsl_remote_guidance(
+    port: int = DEFAULT_PORT,
+    discovery_port: int = DEFAULT_DISCOVERY_PORT,
+    wsl_host: Optional[str] = None,
+    windows_lan_ips: Optional[List[str]] = None,
+) -> List[str]:
+    """Return plain-text instructions for a WSL2 NAT remote session."""
+    wsl_host = wsl_host or get_local_ip_for()
+    host_ips = windows_lan_ips if windows_lan_ips is not None else windows_host_lan_ips()
+    lan_host = host_ips[0] if host_ips else "<windows-lan-ip>"
+    lines = [
+        "WSL NAT network detected — your phone cannot reach this WSL-only address.",
+        f"  WSL address:        {wsl_host}:{port}",
+        f"  Windows LAN address: {lan_host}" if host_ips else "  Windows LAN address: not detected (run ipconfig in Windows)",
+        "",
+        "Recommended: switch WSL to mirrored networking so it uses the Windows LAN interface:",
+        "  1. Run: hydra remote --wsl-mirrored   (or add [wsl2] networkingMode=mirrored to C:\\Users\\<you>\\.wslconfig)",
+        "  2. In Windows PowerShell run: wsl --shutdown",
+        "  3. Reopen WSL, start your Hydra session, and run: hydra remote",
+        "  Allow the ports in Windows Firewall (Admin PowerShell):",
+        f'    New-NetFirewallRule -DisplayName "Hydra Remote" -Direction Inbound -Action Allow -Protocol TCP -LocalPort {port} -Profile Private',
+        f'    New-NetFirewallRule -DisplayName "Hydra Remote Discovery" -Direction Inbound -Action Allow -Protocol UDP -LocalPort {discovery_port} -Profile Private',
+        "",
+        "Without mirrored networking (manual address only; Local Network scan still needs mirrored networking):",
+        "  In Admin PowerShell on Windows:",
+        f"    netsh interface portproxy add v4tov4 listenaddress=0.0.0.0 listenport={port} connectaddress={wsl_host} connectport={port}",
+        f'    New-NetFirewallRule -DisplayName "Hydra Remote" -Direction Inbound -Action Allow -Protocol TCP -LocalPort {port} -Profile Private',
+        f"  In Hydra Android tap Connect by address and enter {lan_host}:{port}",
+    ]
+    return lines
+
+
+def _windows_path_to_wsl(path: str) -> Optional[Path]:
+    match = re.match(r"^([A-Za-z]):[\\/](.*)$", path.strip())
+    if not match:
+        return None
+    drive = match.group(1).lower()
+    rest = match.group(2).replace("\\", "/")
+    return Path(f"/mnt/{drive}/{rest}")
+
+
+def find_wslconfig_path() -> Optional[Path]:
+    """Find the Windows user's .wslconfig from inside WSL."""
+    if not is_wsl():
+        return None
+    profile = os.environ.get("USERPROFILE") or _run_windows_powershell(
+        "[Environment]::GetFolderPath('UserProfile')"
+    ).strip()
+    if not profile:
+        return None
+    converted = _windows_path_to_wsl(profile.splitlines()[0])
+    if converted is None:
+        return None
+    return converted / ".wslconfig"
+
+
+def _set_wslconfig_mirrored(text: str) -> Tuple[str, bool]:
+    """Return .wslconfig content with [wsl2] networkingMode=mirrored."""
+    lines = text.splitlines()
+    out: List[str] = []
+    in_wsl2 = False
+    found_section = False
+    inserted = False
+    changed = False
+    for line in lines:
+        stripped = line.strip()
+        if stripped.startswith("[") and stripped.endswith("]"):
+            if in_wsl2 and not inserted:
+                trailing: List[str] = []
+                while out and not out[-1].strip():
+                    trailing.insert(0, out.pop())
+                out.append("networkingMode=mirrored")
+                out.extend(trailing)
+                inserted = True
+                changed = True
+            in_wsl2 = stripped[1:-1].strip().lower() == "wsl2"
+            if in_wsl2:
+                found_section = True
+            out.append(line)
+            continue
+        if in_wsl2 and re.match(r"^\s*networkingMode\s*=", line, re.IGNORECASE):
+            if re.match(r"^\s*networkingMode\s*=\s*mirrored\s*$", line, re.IGNORECASE):
+                out.append(line)
+                inserted = True
+            else:
+                out.append("networkingMode=mirrored")
+                inserted = True
+                changed = True
+            continue
+        out.append(line)
+    if in_wsl2 and not inserted:
+        while out and not out[-1].strip():
+            out.pop()
+        out.append("networkingMode=mirrored")
+        inserted = True
+        changed = True
+    if not found_section:
+        if out and out[-1].strip():
+            out.append("")
+        out.extend(["[wsl2]", "networkingMode=mirrored"])
+        changed = True
+    rendered = "\n".join(out).rstrip() + "\n"
+    return rendered, changed
+
+
+def configure_wsl_mirrored() -> Dict[str, Any]:
+    """Enable WSL mirrored networking in the Windows user's .wslconfig."""
+    if not is_wsl():
+        raise HydraError("--wsl-mirrored is only available inside WSL.")
+    path = find_wslconfig_path()
+    if path is None:
+        raise HydraError(
+            "Could not locate the Windows user profile. Add networkingMode=mirrored "
+            "under [wsl2] in C:\\Users\\<you>\\.wslconfig manually."
+        )
+    existed = path.exists()
+    old_text = path.read_text(encoding="utf-8", errors="replace") if existed else ""
+    new_text, changed = _set_wslconfig_mirrored(old_text)
+    backup: Optional[Path] = None
+    if changed:
+        if existed:
+            backup = path.with_name(path.name + ".hydra-backup")
+            if not backup.exists():
+                shutil.copy2(path, backup)
+        path.write_text(new_text, encoding="utf-8")
+    return {"path": str(path), "changed": changed, "backup": str(backup) if backup else None}
+
+
 class PairingError(HydraError):
     def __init__(self, message: str, status: int = 403):
         super().__init__(message)
         self.status = status
+
+
+# ---------------------------------------------------------------------------
+# Persistent paired-device tokens
+#
+# A device pairs once with a 6-digit code.  The issued token is remembered as a
+# SHA-256 hash on this computer, so the same phone can reconnect to later
+# sessions without another code.  New devices still need the current code.
+
+MAX_PAIRED_DEVICES = 64
+_device_store_lock = threading.RLock()
+
+
+def _device_store_path() -> Path:
+    return config_dir() / "remote-devices.json"
+
+
+def _hash_device_token(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def _load_paired_devices() -> List[Dict[str, Any]]:
+    data = _read_json(_device_store_path())
+    if not data:
+        return []
+    devices = data.get("devices")
+    if not isinstance(devices, list):
+        return []
+    cleaned: List[Dict[str, Any]] = []
+    for item in devices:
+        if not isinstance(item, dict):
+            continue
+        digest = str(item.get("token_sha256") or "").strip()
+        if len(digest) != 64:
+            continue
+        try:
+            paired_at = float(item.get("paired_at") or 0.0)
+        except (TypeError, ValueError):
+            paired_at = 0.0
+        cleaned.append(
+            {
+                "token_sha256": digest,
+                "device": str(item.get("device") or "Android")[:80],
+                "paired_at": paired_at,
+            }
+        )
+    return cleaned
+
+
+def device_token_valid(token: Any) -> bool:
+    if not isinstance(token, str) or not token:
+        return False
+    digest = _hash_device_token(token)
+    with _device_store_lock:
+        return any(hmac.compare_digest(digest, str(item.get("token_sha256") or "")) for item in _load_paired_devices())
+
+
+def remember_device_token(token: str, device: str = "Android") -> None:
+    digest = _hash_device_token(token)
+    with _device_store_lock:
+        devices = [item for item in _load_paired_devices() if not hmac.compare_digest(digest, str(item.get("token_sha256") or ""))]
+        devices.append(
+            {
+                "token_sha256": digest,
+                "device": str(device or "Android").strip()[:80] or "Android",
+                "paired_at": time.time(),
+            }
+        )
+        devices = devices[-MAX_PAIRED_DEVICES:]
+        _write_json(_device_store_path(), {"version": 1, "devices": devices}, mode=0o600)
 
 
 # ---------------------------------------------------------------------------
@@ -727,7 +1030,9 @@ class RemoteServer:
         if not isinstance(token, str) or not token:
             return False
         with self._lock:
-            return any(hmac.compare_digest(token, known) for known in self._tokens)
+            if any(hmac.compare_digest(token, known) for known in self._tokens):
+                return True
+        return device_token_valid(token)
 
     def pair(self, code: Any, device: str = "Android") -> str:
         now = time.time()
@@ -742,7 +1047,12 @@ class RemoteServer:
                     raise PairingError("Invalid pairing code. Check the code shown in Hydra.", 403)
             token = secrets.token_urlsafe(24)
             self._tokens.add(token)
-            return token
+        if self.pairing:
+            try:
+                remember_device_token(token, device)
+            except OSError:
+                pass
+        return token
 
     # -- info and clients --------------------------------------------------
 

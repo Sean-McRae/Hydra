@@ -6,7 +6,7 @@ to the terminal itself, so the full CLI works remotely: the conversation
 history, prompts, slash commands, menus, and full-screen interfaces.
 
 The APK is available from the
-[Hydra Android 0.1.0 release](https://github.com/Sean-McRae/Hydra/releases/tag/android-v0.1.0).
+[Hydra Android 0.1.1 release](https://github.com/Sean-McRae/Hydra/releases/tag/android-v0.1.1).
 
 ## Quick start
 
@@ -26,7 +26,8 @@ The APK is available from the
    address and a 6-digit pairing code.
 
 3. Open Hydra Android and tap **Local Network**. The app scans your Wi-Fi
-   automatically. Tap the session, enter the pairing code, and connect.
+   automatically. Tap the session, enter the pairing code once, and connect.
+   The app remembers this device for later sessions on the same computer.
 
 4. Use the terminal view to read the session. Type in the message box to send a
    prompt or slash command. Use the key row for Esc, Tab, Ctrl+C, Enter, and the
@@ -71,6 +72,7 @@ Options:
 | `--discovery-port PORT` | UDP discovery port (default `8766`) |
 | `--bind ADDR` | Bind address (default `0.0.0.0`) |
 | `--no-pairing` | Do not require a 6-digit pairing code |
+| `--wsl-mirrored` | Inside WSL: set `networkingMode=mirrored` in the Windows `.wslconfig` and exit |
 
 Only one session per computer can be remote at a time. Disable the current one
 before enabling another.
@@ -85,19 +87,26 @@ started before this feature existed, or non-interactive runs such as
   not TLS.
 - By default, a device must enter the 6-digit pairing code shown in the
   terminal before it receives a token. Failed attempts are rate-limited.
+- After one successful pairing, the computer keeps a SHA-256 hash of that
+  device token in `~/.config/hydra/remote-devices.json` (mode `0600`). The same
+  device can then connect to later sessions on that computer without a new
+  code. New devices still need the current code.
+- Delete `~/.config/hydra/remote-devices.json` to revoke paired devices, or use
+  **Pair again** in the app to clear the phone's saved token and pair it anew.
 - Discovery packets and status endpoints never contain the pairing code or
   tokens.
-- Tokens live in the session host's memory and stop working when the session
-  exits or remote access is disabled. The app stores the token for reconnecting.
+- The app stores its device token for its computer address. A rejected token
+  asks for pairing; a temporary network error keeps the token and shows a retry
+  message.
 - `--no-pairing` removes the code step. Use it only on a network you trust.
 - Do not expose the remote port to the internet.
 
 ## Android app
 
 The app supports Android 8.0+ (API 26). Download the APK from the
-[Hydra Android 0.1.0 release](https://github.com/Sean-McRae/Hydra/releases/tag/android-v0.1.0)
+[Hydra Android 0.1.1 release](https://github.com/Sean-McRae/Hydra/releases/tag/android-v0.1.1)
 or directly from
-[hydra-android.apk](https://github.com/Sean-McRae/Hydra/releases/download/android-v0.1.0/hydra-android.apk).
+[hydra-android.apk](https://github.com/Sean-McRae/Hydra/releases/download/android-v0.1.1/hydra-android.apk).
 
 - **Local Network** scans UDP discovery on port `8766` across every Wi-Fi
   broadcast address. No IP address is needed.
@@ -106,7 +115,76 @@ or directly from
 - The terminal view uses xterm.js with a dark theme, scrollback, and live
   resize. A message box and key row make mobile input reliable.
 
+## WSL (Windows Subsystem for Linux)
+
+WSL2 uses a private NAT network by default. Its Linux address (usually
+`172.x.x.x`) is not on your Wi-Fi or Ethernet network. A phone on the LAN
+cannot reach it, and UDP discovery sent from WSL never reaches the LAN. This is
+the usual reason **Local Network** finds nothing when Hydra runs in WSL.
+
+### Recommended: mirrored networking
+
+Mirrored networking makes WSL share the Windows LAN interfaces and IP address.
+It requires Windows 11 22H2 or newer.
+
+1. In WSL run:
+
+   ```bash
+   hydra remote --wsl-mirrored
+   ```
+
+   This adds `networkingMode=mirrored` under `[wsl2]` in
+   `C:\Users\<you>\.wslconfig` and keeps a backup as `.wslconfig.hydra-backup`.
+   You can also edit that file by hand:
+
+   ```ini
+   [wsl2]
+   networkingMode=mirrored
+   ```
+
+2. In Windows PowerShell run:
+
+   ```powershell
+   wsl --shutdown
+   ```
+
+3. Allow Hydra through Windows Firewall (Admin PowerShell, once):
+
+   ```powershell
+   New-NetFirewallRule -DisplayName "Hydra Remote" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 8765 -Profile Private
+   New-NetFirewallRule -DisplayName "Hydra Remote Discovery" -Direction Inbound -Action Allow -Protocol UDP -LocalPort 8766 -Profile Private
+   ```
+
+4. Reopen WSL, start your Hydra session, and run `hydra remote` again. The
+   printed address is now the Windows LAN address, and **Local Network** discovers
+   the session like any other Linux host.
+
+If Windows Firewall is on a Public profile, either switch that Wi-Fi profile to
+Private or add the rules for the profile you use.
+
+### Fallback without mirrored networking
+
+TCP forwarding lets the phone connect by address, but UDP discovery still needs
+mirrored networking. In Admin PowerShell on Windows:
+
+```powershell
+netsh interface portproxy add v4tov4 listenaddress=0.0.0.0 listenport=8765 connectaddress=<WSL-IP> connectport=8765
+New-NetFirewallRule -DisplayName "Hydra Remote" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 8765 -Profile Private
+```
+
+Use the WSL address from `hydra remote` (for example `172.25.16.223`) as
+`<WSL-IP>`. Then, in the app, tap **Connect by address** and enter the Windows
+LAN address with port `8765` (for example `192.168.1.20:8765`). The app's scan
+will not find WSL in NAT mode. WSL1 shares the Windows network directly and
+needs no setup.
+
 ## Troubleshooting
+
+**Local Network finds nothing when Hydra runs in WSL**
+
+- WSL2 NAT hides the session from the LAN. See [WSL networking](#wsl-windows-subsystem-for-linux).
+- Run `hydra remote --wsl-mirrored`, run `wsl --shutdown` in Windows, and start
+  the session again.
 
 **`hydra remote --list` shows no sessions**
 
@@ -128,11 +206,16 @@ or directly from
 - Check the code in the terminal where you ran `hydra remote`. Run
   `hydra remote <id>` again to print it.
 - After several wrong attempts, wait a minute and try again.
-- If the session restarted, pair again.
+- A paired device normally skips the code in later sessions. If the app asks
+  again, the computer's `remote-devices.json` may have been cleared or the
+  computer address may have changed. Enter the code shown by `hydra remote`
+  once.
 
 **The phone disconnects**
 
 - The session may have exited. Closing the agent locally closes the remote
   connection too.
 - Run `hydra remote --list` to check that the session is still live.
-- Use **Reconnect** in the app or scan again.
+- Use **Reconnect** in the app or scan again. After a new session starts and
+  `hydra remote` is enabled again, the same device reconnects without a new
+  pairing code.

@@ -22,10 +22,14 @@ from hydra_cli.remote import (
     DISCOVERY_MAGIC,
     PtySession,
     WebSocketReader,
+    _set_wslconfig_mirrored,
+    _windows_path_to_wsl,
     disable_session_remote,
     enable_session_remote,
     format_pairing_code,
     list_live_sessions,
+    wsl_network_status,
+    wsl_remote_guidance,
     ws_encode_frame,
 )
 
@@ -273,6 +277,34 @@ class RemoteTests(unittest.TestCase):
         self.assertIn("Remote access disabled", out.getvalue())
         self.assertIsNone(self.session.remote)
 
+    def test_paired_device_token_persists_for_later_sessions(self):
+        _, paired = self.post_json(
+            "/api/pair",
+            {"code": self.remote["pairing_code"], "device": "Test Pixel"},
+        )
+        token = paired["token"]
+        disable_session_remote(self.record)
+        response = enable_session_remote(
+            self.record,
+            port=0,
+            discovery_port=free_udp_port(),
+            bind="127.0.0.1",
+            pairing=True,
+        )
+        self.remote = response["remote"]
+        self.http_port = self.remote["port"]
+        status, auth = self.get_json(f"/api/auth?token={token}")
+        self.assertEqual(status, 200)
+        self.assertTrue(auth["ok"])
+        devices_file = Path(self.temp.name) / "remote-devices.json"
+        self.assertTrue(devices_file.exists())
+        self.assertEqual(devices_file.stat().st_mode & 0o777, 0o600)
+        self.assertNotIn(token, devices_file.read_text(encoding="utf-8"))
+        # A new device still needs the new pairing code.
+        with self.assertRaises(urllib.error.HTTPError) as wrong:
+            self.post_json("/api/pair", {"code": "not-a-code", "device": "New Phone"})
+        self.assertEqual(wrong.exception.code, 403)
+
     def test_disable_remote_and_stale_record_cleanup(self):
         disable_session_remote(self.record)
         live = list_live_sessions()
@@ -286,6 +318,63 @@ class RemoteTests(unittest.TestCase):
         live = list_live_sessions()
         self.assertEqual([item["id"] for item in live], [self.session.id])
         self.assertFalse(stale.exists())
+
+
+class WslHelperTests(unittest.TestCase):
+    def test_wslconfig_creates_section(self):
+        text, changed = _set_wslconfig_mirrored("")
+        self.assertTrue(changed)
+        self.assertEqual(text, "[wsl2]\nnetworkingMode=mirrored\n")
+
+    def test_wslconfig_inserts_in_existing_wsl2_section(self):
+        original = "[wsl2]\nmemory=8GB\n\n[user]\ndefault=Ubuntu\n"
+        text, changed = _set_wslconfig_mirrored(original)
+        self.assertTrue(changed)
+        self.assertIn("[wsl2]\nmemory=8GB\nnetworkingMode=mirrored\n", text)
+        self.assertIn("[user]\ndefault=Ubuntu\n", text)
+
+    def test_wslconfig_replaces_other_networking_mode(self):
+        text, changed = _set_wslconfig_mirrored("[wsl2]\nnetworkingMode=bridged\n")
+        self.assertTrue(changed)
+        self.assertEqual(text, "[wsl2]\nnetworkingMode=mirrored\n")
+
+    def test_wslconfig_already_mirrored_is_unchanged(self):
+        original = "[wsl2]\nnetworkingMode=mirrored\n"
+        text, changed = _set_wslconfig_mirrored(original)
+        self.assertFalse(changed)
+        self.assertEqual(text, original)
+
+    def test_windows_path_to_wsl(self):
+        self.assertEqual(_windows_path_to_wsl("C:\\Users\\Sean\\.wslconfig"), Path("/mnt/c/Users/Sean/.wslconfig"))
+        self.assertIsNone(_windows_path_to_wsl("not-a-windows-path"))
+
+    def test_wsl_network_status_detects_nat_and_mirrored(self):
+        with mock.patch("hydra_cli.remote.is_wsl", return_value=True), mock.patch(
+            "hydra_cli.remote.all_local_ips", return_value=["172.25.16.223"]
+        ), mock.patch("hydra_cli.remote.windows_host_lan_ips", return_value=["192.168.68.20"]):
+            status = wsl_network_status()
+        self.assertTrue(status["is_nat"])
+        self.assertEqual(status["shared_ips"], [])
+        with mock.patch("hydra_cli.remote.is_wsl", return_value=True), mock.patch(
+            "hydra_cli.remote.all_local_ips", return_value=["192.168.68.20"]
+        ), mock.patch("hydra_cli.remote.windows_host_lan_ips", return_value=["192.168.68.20"]):
+            status = wsl_network_status()
+        self.assertFalse(status["is_nat"])
+        self.assertEqual(status["shared_ips"], ["192.168.68.20"])
+
+    def test_wsl_guidance_has_mirrored_and_portproxy_steps(self):
+        lines = "\n".join(
+            wsl_remote_guidance(
+                port=8765,
+                discovery_port=8766,
+                wsl_host="172.25.16.223",
+                windows_lan_ips=["192.168.68.20"],
+            )
+        )
+        self.assertIn("networkingMode=mirrored", lines)
+        self.assertIn("connectaddress=172.25.16.223 connectport=8765", lines)
+        self.assertIn("192.168.68.20:8765", lines)
+        self.assertIn("LocalPort 8766", lines)
 
 
 if __name__ == "__main__":

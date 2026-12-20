@@ -1,0 +1,497 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hydra Android — Remote control for your Hydra sessions</title>
+  <meta name="description" content="Hydra Android is the companion APK for Hydra. Control a live Hydra CLI session from your Android phone over local Wi-Fi: full terminal, conversation, slash commands, quick keys, and 6-digit pairing. Download Hydra Android 0.1.1.">
+  <meta name="theme-color" content="#070b14">
+  <meta property="og:title" content="Hydra Android — Your terminal. In your pocket.">
+  <meta property="og:description" content="Download the Hydra Android APK and control any live Hydra session from your phone over local Wi-Fi.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="assets/screenshots/hydra-android-home.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/svg+xml" href="assets/brand/hydra-mark.svg">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+
+<header class="nav">
+  <div class="wrap nav-inner">
+    <a class="brand" href="index.html" aria-label="Hydra home">
+      <img src="assets/brand/hydra-mark.svg" alt="" width="34" height="34">
+      <span>HYDRA</span>
+    </a>
+    <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-links">Menu</button>
+    <nav class="nav-links" id="nav-links" aria-label="Android page navigation">
+      <a href="index.html">Hydra home</a>
+      <a href="#download">Download</a>
+      <a href="#how">How it works</a>
+      <a href="#quickstart">Quick start</a>
+      <a href="#features">Features</a>
+      <a href="#security">Security</a>
+      <a href="#faq">FAQ</a>
+      <a class="nav-cta" href="assets/apk/hydra-android.apk" download="hydra-android.apk">Download APK ↓</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+
+  <section class="android-page-hero">
+    <div class="wrap">
+      <div class="android-banner">
+        <img src="assets/brand/hydra-android-banner.svg" alt="Hydra Android Remote — control a live Hydra terminal session from your phone" width="1200" height="340">
+      </div>
+
+      <div class="hero-grid">
+        <div>
+          <span class="eyebrow"><span class="dot"></span> Companion app · v0.1.1 · Local Network</span>
+          <h1>Take Hydra with you.<br><span class="grad">Remote control for every CLI.</span></h1>
+          <p class="lede">Hydra Android is the official Android companion for Hydra. It connects to a live Hydra session over local Wi-Fi and attaches to the real terminal. See the full conversation, send prompts, run slash commands, and use full-screen agent interfaces from your phone. <strong>Not tied to Claude Code:</strong> it works with every agent Hydra can launch.</p>
+
+          <div class="hero-actions">
+            <a class="btn btn-android" href="assets/apk/hydra-android.apk" download="hydra-android.apk">Download Hydra Android APK <span aria-hidden="true">↓</span></a>
+            <a class="btn" href="#how">How it works <span aria-hidden="true">→</span></a>
+            <a class="btn" href="https://github.com/Sean-McRae/Hydra/releases/tag/android-v0.1.1" rel="noopener">Release page ↗</a>
+          </div>
+
+          <div class="android-pills">
+            <span class="android-pill">Version 0.1.1</span>
+            <span class="android-pill">Android 8.0+</span>
+            <span class="android-pill">6.9 MB</span>
+            <span class="android-pill">Signed release</span>
+            <span class="android-pill violet">No telemetry</span>
+            <span class="android-pill muted">Cloud mode: coming soon</span>
+          </div>
+          <p class="android-page-note">APK SHA-256: <code>43bcdcdf5ddcf5325be3cfeba1f835499de42ef6b1747c4c30f645856685378f</code></p>
+        </div>
+
+        <div class="hero-term-wrap">
+          <span class="phone-frame">
+            <img src="assets/screenshots/hydra-android-home.png" alt="Hydra Android home screen showing Local Network available now and Cloud mode coming soon" width="540" height="1200">
+          </span>
+          <p style="text-align:center;color:var(--dim);font-size:0.82rem;margin:14px 0 0">Real app screen: Local Network is active. Cloud mode is shown grayed out as coming soon.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="download">
+    <div class="wrap two-col">
+      <div>
+        <div class="section-head reveal">
+          <div class="kicker">Download</div>
+          <h2>Install the Hydra Android APK.</h2>
+          <p>Download the signed release APK here. No account is needed, and the app has no telemetry.</p>
+        </div>
+
+        <div class="android-download-card reveal">
+          <div class="android-download-head">
+            <img src="assets/brand/hydra-android-icon.svg" alt="" width="46" height="46">
+            <div>
+              <h3>Hydra Android 0.1.1</h3>
+              <p>Signed release APK for Android 8.0 and newer.</p>
+            </div>
+          </div>
+          <a class="android-download-btn" href="assets/apk/hydra-android.apk" download="hydra-android.apk">Download hydra-android.apk <span aria-hidden="true">↓</span></a>
+          <div class="android-file-meta">
+            <div><span>Version</span><strong>0.1.1 (versionCode 2)</strong></div>
+            <div><span>Size</span><strong>7,157,491 bytes · 6.9 MB</strong></div>
+            <div><span>Minimum Android</span><strong>Android 8.0 (API 26)</strong></div>
+            <div><span>Package</span><strong>com.seanmcrae.hydraandroid</strong></div>
+          </div>
+          <span class="android-hash">SHA-256 43bcdcdf5ddcf5325be3cfeba1f835499de42ef6b1747c4c30f645856685378f</span>
+          <p style="margin-top:12px;font-size:0.82rem;color:var(--dim)">Also available on the <a href="https://github.com/Sean-McRae/Hydra/releases/tag/android-v0.1.1" rel="noopener">Hydra Android 0.1.1 release page</a>. The app source is private for now; this APK is the official build.</p>
+        </div>
+      </div>
+
+      <div>
+        <div class="android-panel reveal" style="padding:26px">
+          <div class="kicker">Before you install</div>
+          <h3 style="margin:0 0 12px;font-size:1.15rem">What you need</h3>
+          <ul class="android-checklist">
+            <li>An Android phone on <strong>Android 8.0 (API 26) or newer</strong>.</li>
+            <li>The phone and computer on the <strong>same Wi-Fi network</strong>.</li>
+            <li>Hydra on the computer, updated with <code>hydra update</code>, so <code>hydra remote</code> exists.</li>
+            <li>An interactive agent session started with Hydra, for example <code>hydra claude --bypass</code>.</li>
+          </ul>
+          <h3 style="margin:0 0 8px;font-size:1.02rem">Install steps</h3>
+          <ol class="android-checklist" style="counter-reset:none">
+            <li>Tap <strong>Download hydra-android.apk</strong> above on your phone.</li>
+            <li>Open the downloaded APK. If Android asks, allow installs from your browser or file manager for this one file.</li>
+            <li>Open <strong>Hydra Android</strong> and tap <strong>Local Network</strong>.</li>
+          </ol>
+          <div class="android-callout" style="margin-bottom:0">
+            <strong>Source code:</strong> the Hydra Android source repository is private for now. The APK is published here and on the public Hydra release page so anyone can install it without access to the source.
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="how">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <div class="kicker">How it works</div>
+        <h2>One live terminal. Two screens.</h2>
+        <p>Hydra Android does not reimplement Claude Code, Codex, or any other agent. It connects to the real terminal stream hosted by Hydra on your computer. That is why the full conversation, slash commands, menus, and full-screen interfaces work.</p>
+      </div>
+
+      <div class="android-panel reveal">
+        <div class="android-diagram" role="img" aria-label="Diagram: Hydra Android connects over Wi-Fi to hydra remote, which talks to a PTY-hosted CLI agent">
+          <div class="diagram-node">
+            <span>PHONE</span>
+            <strong>Hydra Android</strong>
+            <em>xterm.js terminal · WebSocket client · local discovery</em>
+          </div>
+          <div class="diagram-arrow" aria-hidden="true">⇄</div>
+          <div class="diagram-node accent">
+            <span>COMPUTER</span>
+            <strong>hydra remote</strong>
+            <em>HTTP/WebSocket server on :8765 · UDP discovery on :8766 · pairing and tokens</em>
+          </div>
+          <div class="diagram-arrow" aria-hidden="true">⇄</div>
+          <div class="diagram-node">
+            <span>SESSION</span>
+            <strong>PTY-hosted CLI</strong>
+            <em>Claude Code, Codex, Agy, Pi, OMP, OpenCode, Aider, Goose, Qwen Code, shell, run</em>
+          </div>
+        </div>
+
+        <div class="grid grid-2">
+          <article class="android-feature">
+            <div class="icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3"/><path d="M13 15h4"/></svg>
+            </div>
+            <h3>1. Every interactive launch gets a PTY host</h3>
+            <p>When you start <code>hydra claude</code>, <code>hydra codex</code>, or another agent in a terminal, Hydra runs the agent under a local pseudo-terminal (PTY). Your keyboard, colors, cursor, resize, Ctrl+C, and full-screen interfaces behave normally. The host keeps the last 8 MB of output as a scrollback snapshot, registers the session in <code>HYDRA_HOME/sessions</code>, and listens on a private Unix socket in <code>HYDRA_HOME/run</code>.</p>
+          </article>
+
+          <article class="android-feature">
+            <div class="icon violet" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1"/></svg>
+            </div>
+            <h3>2. <code>hydra remote</code> opens the door</h3>
+            <p>In a second terminal, run <code>hydra remote</code> and pick a live session; or run <code>hydra remote &lt;session-id&gt;</code> directly. Hydra talks to that session host over the Unix socket and starts an HTTP/WebSocket server (default TCP port <code>8765</code>, increments if busy) plus a UDP discovery responder (default port <code>8766</code>). The server lives inside the session host, so it stops when the session exits. Only one session per computer can be remote at a time. Hydra prints the address and a 6-digit pairing code.</p>
+          </article>
+
+          <article class="android-feature">
+            <div class="icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg>
+            </div>
+            <h3>3. Local Network discovery finds it</h3>
+            <p>Tap <strong>Local Network</strong> in the app. Hydra Android sends the <code>HYDRA_DISCOVER_V1</code> probe to UDP port <code>8766</code> on each Wi-Fi broadcast address and waits for replies. The session replies with its URL, agent label, project name, session id, port, and whether pairing is on. Discovery replies never include the pairing code or tokens. The app lists each live session as a card. If automatic discovery fails, tap <strong>Connect by address</strong> and enter the address shown by <code>hydra remote</code>, such as <code>192.168.1.20:8765</code>.</p>
+          </article>
+
+          <article class="android-feature">
+            <div class="icon violet" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="m10.85 12.15 7.15-7.15"/><path d="m18 5 3 3"/><path d="m15 8 3 3"/></svg>
+            </div>
+            <h3>4. Pair once per device, then reconnect fast</h3>
+            <p>Enter the 6-digit code in the pairing dialog. The app sends it to <code>POST /api/pair</code> and receives a device token, which it stores on the phone for that computer address. Failed pairing attempts are rate-limited by the session host (8 failures per 60 seconds). The computer keeps a SHA-256 hash of each paired device token in <code>~/.config/hydra/remote-devices.json</code> (mode <code>0600</code>), so the same phone connects to later sessions on that computer without another code. New devices still need the current code shown by <code>hydra remote</code>. On later visits the app checks its saved token with <code>GET /api/auth</code> and opens the terminal directly. A rejected token asks you to pair once; a temporary network error keeps the saved token and shows a retry message. Delete <code>remote-devices.json</code> on the computer to revoke paired devices, or use <strong>Pair again</strong> in the app to pair this phone anew.</p>
+          </article>
+
+          <article class="android-feature">
+            <div class="icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4 17 6-6-6-6"/><path d="M12 19h8"/></svg>
+            </div>
+            <h3>5. The terminal stream is the real thing</h3>
+            <p>The app connects to <code>/ws?token=...</code> over WebSocket. The server sends a JSON <code>hello</code> frame and a binary snapshot of the session's scrollback, then streams raw PTY output as binary WebSocket frames. The app renders those bytes with xterm.js. The phone sends JSON control messages: <code>input</code> (base64-encoded bytes), <code>resize</code> (rows and columns), and ping. Because input and output are the raw terminal byte stream, prompts, slash commands, menus, full-screen TUIs, and keyboard shortcuts all work exactly as they do locally.</p>
+          </article>
+
+          <article class="android-feature">
+            <div class="icon violet" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4"/><path d="M12 18v4"/><path d="m4.93 4.93 2.83 2.83"/><path d="m16.24 16.24 2.83 2.83"/><path d="M2 12h4"/><path d="M18 12h4"/><path d="m4.93 19.07 2.83-2.83"/><path d="m16.24 7.76 2.83-2.83"/></svg>
+            </div>
+            <h3>6. Built for a phone screen</h3>
+            <p>The terminal fills the screen. A native message bar sends prompts and slash commands with a newline, and a quick key row covers Esc, Tab, Ctrl+C, Enter, the four arrows, and Ctrl+L. The header shows the agent, project, and live connection state. If the connection drops, the app offers <strong>Reconnect</strong>, <strong>Pair again</strong>, and <strong>Leave session</strong>. If Android kills the WebView renderer under memory pressure, the app replaces the WebView instead of crashing.</p>
+          </article>
+        </div>
+
+        <div class="android-callout">
+          <strong>Cloud mode is not available yet.</strong> The app has two modes on its home screen: <strong>Local Network</strong> and <strong>Cloud</strong>. Cloud is shown grayed out with a "Coming soon" label. Only Local Network is active in 0.1.1. Your session stays on your local Wi-Fi.
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="quickstart">
+    <div class="wrap two-col">
+      <div>
+        <div class="section-head reveal">
+          <div class="kicker">Quick start</div>
+          <h2>From terminal to phone in four steps.</h2>
+          <p>Run Hydra on your computer, run <code>hydra remote</code> in a second terminal, then pair once from the app.</p>
+        </div>
+
+        <div class="steps">
+          <div class="step reveal">
+            <div class="step-num">1</div>
+            <div>
+              <h3>Update Hydra</h3>
+              <p>Make sure <code>hydra remote</code> is available. This feature is in current Hydra.</p>
+              <div class="code-card">
+                <pre><span class="ps">$</span> hydra update
+<span class="ps">$</span> hydra remote --help</pre>
+              </div>
+            </div>
+          </div>
+
+          <div class="step reveal">
+            <div class="step-num">2</div>
+            <div>
+              <h3>Start an agent session</h3>
+              <p>Use any installed Hydra agent. Keep the session running in its terminal.</p>
+              <div class="code-card">
+                <pre><span class="ps">$</span> hydra claude --bypass
+<span class="cmt"># or codex, agy, pi, omp, opencode, aider, goose, qwen, shell, run</span></pre>
+              </div>
+            </div>
+          </div>
+
+          <div class="step reveal">
+            <div class="step-num">3</div>
+            <div>
+              <h3>Make it remote</h3>
+              <p>Open a second terminal, select the session, and note the address and 6-digit pairing code.</p>
+              <div class="code-card">
+                <pre><span class="ps">$</span> hydra remote
+<span class="cmt"># pick the live session from the menu</span>
+<span class="cmt"># prints: address, UDP discovery port, pairing code</span></pre>
+              </div>
+            </div>
+          </div>
+
+          <div class="step reveal">
+            <div class="step-num">4</div>
+            <div>
+              <h3>Connect from your phone</h3>
+              <p>Install the APK, tap <strong>Local Network</strong>, select the session, and enter the 6-digit code. Then read the terminal and send prompts or slash commands from the message bar. Use the quick keys for Esc, Tab, Ctrl+C, Enter, arrows, and Ctrl+L.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="reveal">
+        <div class="terminal" role="img" aria-label="Example Hydra remote output and Android connection flow">
+          <div class="term-bar">
+            <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="term-title">hydra remote — example</span>
+          </div>
+<pre class="term-body"><span class="ps">$</span> <span class="cmd">hydra claude --bypass</span>
+<span class="cmt"># session starts under Hydra's PTY host</span>
+
+<span class="ps">$</span> <span class="cmd">hydra remote</span>
+<span class="inf">Active Hydra sessions</span>
+  <span class="ok">1</span>  Claude Code  ~/project  <span class="dim">relay-remote</span>
+Select a session: <span class="cmd">1</span>
+<span class="ok">Remote access enabled</span>
+  URL            http://192.168.1.20:8765
+  Discovery      UDP 8766
+  Pairing code   <span class="pink">123456</span>
+  <span class="cmt">Keep this terminal open. Remote stops when the session exits.</span>
+
+<span class="cmt"># In Hydra Android: Local Network → tap session → enter code</span>
+<span class="mag">+</span> terminal attached · snapshot + live output
+<span class="mag">+</span> message bar and quick keys control the same session</pre>
+        </div>
+        <p style="color:var(--dim);font-size:0.84rem;margin-top:12px">Example output. Ports start at 8765/8766 and the HTTP port moves to the next free port if 8765 is busy. The pairing code is a random 6-digit code for your session, not a fixed example.</p>
+
+        <div class="android-callout" style="margin-top:18px">
+          <strong>Only one remote session per computer.</strong> Run <code>hydra remote --list</code> to see sessions, <code>hydra remote --off</code> to turn remote off, or <code>hydra remote --off &lt;id&gt;</code> for a specific session.
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="features">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <div class="kicker">Features</div>
+        <h2>Full CLI control, built for a phone.</h2>
+        <p>Everything is in the terminal stream, with native controls around it.</p>
+      </div>
+
+      <div class="android-feature-grid">
+        <article class="android-feature reveal">
+          <div class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3"/><path d="M13 15h4"/></svg></div>
+          <h3>Full terminal experience</h3>
+          <p>xterm.js renders the real PTY stream: conversations, prompts, slash commands, menus, colors, cursor movement, scrollback snapshot, full-screen TUIs, and resize.</p>
+        </article>
+        <article class="android-feature reveal">
+          <div class="icon violet" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1"/></svg></div>
+          <h3>Automatic session scan</h3>
+          <p>No IP configuration. Tap Local Network and Hydra Android finds live sessions across your Wi-Fi broadcast addresses. Manual address fallback is there when discovery is blocked.</p>
+        </article>
+        <article class="android-feature reveal">
+          <div class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg></div>
+          <h3>Pair once per device</h3>
+          <p>Only someone with the code from <code>hydra remote</code> can pair a new device. The computer remembers a hash of each paired device token, so the same phone skips the code in later sessions. Delete <code>remote-devices.json</code> on the computer to revoke paired devices.</p>
+        </article>
+        <article class="android-feature reveal">
+          <div class="icon violet" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></div>
+          <h3>Slash commands and prompts</h3>
+          <p>Type into the native message bar and send. The app writes your text plus Enter into the terminal, so slash commands, prompts, and confirmations work as usual.</p>
+        </article>
+        <article class="android-feature reveal">
+          <div class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/></svg></div>
+          <h3>Quick keys that matter</h3>
+          <p>Esc, Tab, Ctrl+C, Enter, the four arrows, and Ctrl+L are one tap away. Useful for TUI agents, menus, and interrupting a running turn.</p>
+        </article>
+        <article class="android-feature reveal">
+          <div class="icon violet" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9"/><path d="M21 3v6h-6"/></svg></div>
+          <h3>Recovery actions</h3>
+          <p>Reconnect, pair again, or leave the session from the disconnect card. The app also recovers if Android kills the WebView renderer under memory pressure.</p>
+        </article>
+        <article class="android-feature reveal">
+          <div class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg></div>
+          <h3>Local Network now, Cloud later</h3>
+          <p>The home screen has both modes. Local Network is ready today. Cloud is grayed out as "Coming soon" so the future direction is clear without pretending it exists.</p>
+        </article>
+        <article class="android-feature reveal">
+          <div class="icon violet" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 2 7l10 5 10-5-10-5Z"/><path d="m2 12 10 5 10-5"/><path d="m2 17 10 5 10-5"/></svg></div>
+          <h3>Branded, focused UI</h3>
+          <p>Dark navy, teal, mint, and violet surfaces, a custom Hydra Android mark, adaptive launcher icon, clear session cards, a radar scan screen, and readable terminal-first controls.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="screenshots">
+    <div class="wrap two-col">
+      <div class="reveal">
+        <div class="section-head">
+          <div class="kicker">Screenshots</div>
+          <h2>Clear at a glance, then out of the way.</h2>
+          <p>The app keeps the connection state visible and puts the terminal first.</p>
+        </div>
+        <ul class="android-checklist">
+          <li><strong>Home:</strong> Local Network is the active card. Cloud sits below it, grayed out with "Coming soon".</li>
+          <li><strong>Scan:</strong> an animated radar while Hydra Android searches, then live session cards with agent, project, and session id.</li>
+          <li><strong>Pairing:</strong> a focused 6-digit card with clear error text and a busy state.</li>
+          <li><strong>Terminal:</strong> agent and project in the header, a live status pill, the xterm.js terminal, a quick key row, and the message bar.</li>
+          <li><strong>Manual fallback:</strong> "Connect by address" accepts the address printed by <code>hydra remote</code>, with or without <code>http://</code>.</li>
+        </ul>
+      </div>
+      <div class="reveal" style="text-align:center">
+        <span class="phone-frame" style="width:min(278px,74vw)">
+          <img src="assets/screenshots/hydra-android-home.png" alt="Hydra Android home screen with Local Network and Cloud mode cards" loading="lazy">
+        </span>
+        <p style="color:var(--dim);font-size:0.82rem;margin-top:12px">Hydra Android 0.1.1 home screen.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="security">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <div class="kicker">Security &amp; privacy</div>
+        <h2>Local by design.</h2>
+        <p>Hydra Remote runs on your computer and talks only on your local network. There is no cloud relay, no account, and no analytics.</p>
+      </div>
+
+      <div class="android-panel reveal">
+        <div class="grid grid-2">
+          <div>
+            <h3 style="margin-top:0">What protects the session</h3>
+            <ul class="android-checklist">
+              <li><strong>6-digit pairing code</strong> shown only in the terminal where you ran <code>hydra remote</code>. Discovery and status endpoints never contain the code or tokens.</li>
+              <li><strong>Failed attempts are rate-limited</strong> by the session host: 8 failures per 60 seconds.</li>
+              <li><strong>Remembered devices, not remembered sessions.</strong> The computer stores only SHA-256 hashes of paired device tokens in <code>~/.config/hydra/remote-devices.json</code> (mode <code>0600</code>). Delete that file to revoke paired devices.</li>
+              <li><strong>Local token storage.</strong> The app keeps its device token on the phone for its computer address and stores no analytics, accounts, or telemetry.</li>
+            </ul>
+          </div>
+          <div>
+            <h3 style="margin-top:0">What to know</h3>
+            <ul class="android-checklist">
+              <li><strong>Trusted local networks only.</strong> The connection uses plain HTTP and WebSocket, not TLS.</li>
+              <li><strong>Do not forward the remote port to the internet.</strong> Keep TCP <code>8765</code> and UDP <code>8766</code> on your local network.</li>
+              <li><strong>Guest or public Wi-Fi may block device-to-device traffic.</strong> Use a private network or hotspot if discovery fails.</li>
+              <li><strong><code>--no-pairing</code> is optional and removes the code step.</strong> Use it only on a network you fully trust.</li>
+            </ul>
+          </div>
+        </div>
+        <div class="android-callout" style="margin-bottom:0">
+          <strong>No telemetry.</strong> Hydra makes no network calls on its own and talks only to the providers you configure. Hydra Android has no analytics or tracking. The app needs internet permission only to reach your computer on the local network.
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="faq">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <div class="kicker">FAQ</div>
+        <h2>Good questions.</h2>
+      </div>
+
+      <div class="faq">
+        <details class="reveal" open>
+          <summary>What is Hydra Android?</summary>
+          <p>It is the companion Android app for Hydra. It connects to a live Hydra session over your local Wi-Fi and gives you the real terminal on your phone. You can read the whole conversation, send messages, run slash commands, and interact with full-screen agent interfaces.</p>
+        </details>
+        <details class="reveal">
+          <summary>Which agents does it work with?</summary>
+          <p>Every agent Hydra can launch from an interactive terminal: Claude Code, Codex, Agy, Pi, Oh My Pi (<code>omp</code>), OpenCode, Aider, Goose, Qwen Code, <code>hydra shell</code>, and <code>hydra run</code>. Hydra Android does not implement agent logic. Because it attaches to the raw terminal stream, any CLI works.</p>
+        </details>
+        <details class="reveal">
+          <summary>Do I need to configure an IP address?</summary>
+          <p>No. Tap <strong>Local Network</strong> and Hydra Android scans for live sessions automatically using UDP port 8766. If discovery is blocked on your network, tap <strong>Connect by address</strong> and enter the address printed by <code>hydra remote</code>, for example <code>192.168.1.20:8765</code>.</p>
+        </details>
+        <details class="reveal">
+          <summary>How does pairing work?</summary>
+          <p>Run <code>hydra remote</code> on your computer and read the 6-digit pairing code. Enter that code in the app. The app exchanges it for a device token at <code>POST /api/pair</code> and saves the token on the phone for that computer address. The computer also remembers a hash of the token, so the same phone can reconnect to later sessions on that computer without another code. New devices still need the current code shown by <code>hydra remote</code>. Later visits validate the token with <code>GET /api/auth</code>.</p>
+        </details>
+        <details class="reveal">
+          <summary>Why can't the app find my session?</summary>
+          <p>Check that both devices are on the same Wi-Fi network, that <code>hydra remote</code> is still running on your computer, and that the session is still alive. Allow UDP port <code>8766</code> and TCP port <code>8765</code> through any firewall. Guest Wi-Fi networks often block device-to-device traffic. If it still fails, use <strong>Connect by address</strong> with the URL shown by <code>hydra remote</code>.</p>
+          <p><strong>Running Hydra in WSL?</strong> WSL2 uses a private NAT network by default, so its <code>172.x.x.x</code> address is not visible to your phone and Local Network cannot find it. In WSL run <code>hydra remote --wsl-mirrored</code> (or add <code>networkingMode=mirrored</code> under <code>[wsl2]</code> in <code>C:\Users\&lt;you&gt;\.wslconfig</code>), run <code>wsl --shutdown</code> in Windows PowerShell, and start the session again. Allow TCP <code>8765</code> and UDP <code>8766</code> in Windows Firewall. Then <code>hydra remote</code> prints the Windows LAN address and scanning works. Without mirrored networking, forward TCP 8765 in Windows and use <strong>Connect by address</strong> with the Windows LAN IP.</p>
+        </details>
+        <details class="reveal">
+          <summary>What happens when the session ends?</summary>
+          <p>The remote server lives inside the session host, so it stops when the session exits. The app shows a disconnect card with <strong>Reconnect</strong>, <strong>Pair again</strong>, and <strong>Leave session</strong>. Start a new session and run <code>hydra remote</code> again. The same phone reconnects without a new code; a new phone needs the new code shown in the terminal.</p>
+        </details>
+        <details class="reveal">
+          <summary>What is Cloud mode?</summary>
+          <p>Cloud mode is planned for a future version. The Cloud card is shown on the home screen in a disabled, grayed-out state with "Coming soon". It is not available in 0.1.1. Local Network is the only active mode, and your session traffic stays on your Wi-Fi.</p>
+        </details>
+        <details class="reveal">
+          <summary>Is the app source available?</summary>
+          <p>The Hydra Android source repository is private for now. The signed APK is available to everyone on this page and on the public <a href="https://github.com/Sean-McRae/Hydra/releases/tag/android-v0.1.1" rel="noopener">Hydra Android 0.1.1 release page</a>. Hydra itself stays open source under MIT.</p>
+        </details>
+        <details class="reveal">
+          <summary>Which Android versions are supported?</summary>
+          <p>Android 8.0 (API 26) and newer. Hydra Android 0.1.1 is built and signed as a release APK. It needs the phone to reach your computer on the local network; no Google account or cloud service is needed.</p>
+        </details>
+        <details class="reveal">
+          <summary>Where can I read the full protocol notes?</summary>
+          <p>The Hydra repository has the remote guide at <a href="https://github.com/Sean-McRae/Hydra/blob/main/docs/remote.md" rel="noopener">docs/remote.md</a>, including commands, options, security notes, and troubleshooting.</p>
+        </details>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap footer-grid">
+    <div class="footer-brand">
+      <img src="assets/brand/hydra-mark.svg" alt="" width="34" height="34">
+      <div><strong>HYDRA</strong><span>Many heads. One command.</span></div>
+    </div>
+    <div class="footer-links">
+      <a href="index.html">Hydra home</a>
+      <a href="https://github.com/Sean-McRae/Hydra" rel="noopener">GitHub</a>
+      <a href="https://github.com/Sean-McRae/Hydra/blob/main/README.md" rel="noopener">README</a>
+      <a href="https://github.com/Sean-McRae/Hydra/blob/main/docs/remote.md" rel="noopener">Remote guide</a>
+      <a href="assets/apk/hydra-android.apk" download="hydra-android.apk">Android APK</a>
+      <a href="https://github.com/Sean-McRae/Hydra/blob/main/LICENSE" rel="noopener">MIT License</a>
+    </div>
+  </div>
+  <div class="wrap" style="margin-top:20px;color:#617695">Hydra is open source. No telemetry. Built for developers who run their own models. Hydra Android 0.1.1 is the companion app for Android 8.0+.</div>
+</footer>
+
+<script src="assets/js/site.js" defer></script>
+</body>
+</html>

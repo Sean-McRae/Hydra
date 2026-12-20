@@ -156,10 +156,12 @@ HTTP/WebSocket server, and prints the address and a 6-digit pairing code.
 | `--discovery-port PORT` | UDP discovery port (default `8766`) |
 | `--bind ADDR` | Bind address (default `0.0.0.0`) |
 | `--no-pairing` | Skip the pairing code |
+| `--wsl-mirrored` | Inside WSL: enable mirrored networking in the Windows `.wslconfig` for LAN access, then restart WSL |
 
 One session per computer can be remote at a time. Remote access stops when
-that session exits. See [Hydra Remote](remote.md) for the Android app and
-troubleshooting.
+that session exits. On WSL2, default NAT hides the session from the phone;
+see [WSL networking](remote.md#wsl-windows-subsystem-for-linux). See
+[Hydra Remote](remote.md) for the Android app and troubleshooting.
 
 ### `hydra usage [--json] [--reset]`
 
