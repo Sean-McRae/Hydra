@@ -140,6 +140,27 @@ update is available without changing files.
 If Hydra was installed with pip or pipx, update it with that tool instead.
 Hydra prints an error and does not overwrite package-managed files.
 
+### `hydra remote [session-id] [--list] [--off] [options]`
+
+Shares a live Hydra-launched session with Hydra Android on the local network.
+Interactive `hydra <agent>` launches run the agent under a local PTY and register
+a session host. `hydra remote` selects a live session, starts the remote
+HTTP/WebSocket server, and prints the address and a 6-digit pairing code.
+
+| Option | Meaning |
+|---|---|
+| `session-id` | Session to enable; omit to pick from a menu |
+| `--list` | List active sessions and their remote state |
+| `--off` | Disable remote access |
+| `--port PORT` | HTTP/WebSocket port (default `8765`) |
+| `--discovery-port PORT` | UDP discovery port (default `8766`) |
+| `--bind ADDR` | Bind address (default `0.0.0.0`) |
+| `--no-pairing` | Skip the pairing code |
+
+One session per computer can be remote at a time. Remote access stops when
+that session exits. See [Hydra Remote](remote.md) for the Android app and
+troubleshooting.
+
 ### `hydra usage [--json] [--reset]`
 
 Shows local utilization counters from `~/.config/hydra/usage.json`: requests,

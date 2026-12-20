@@ -128,6 +128,15 @@ unexpectedly. No responses or secrets are written by this dump.
 
 To hide the post-exit resume hint, set `HYDRA_NO_RESUME_HINT=1`.
 
+## Hydra Android cannot find or reach a session
+
+Start the agent in an interactive terminal with `hydra <agent>`, keep it open,
+and run `hydra remote` in another terminal. Phone and computer must share one
+Wi-Fi network. Allow UDP `8766` and TCP `8765` if a firewall is active. Guest
+Wi-Fi often blocks device-to-device traffic. If discovery still fails, run
+`hydra remote --list`, or use **Connect by address** in the app with the address
+printed by `hydra remote`. Full guide: [Hydra Remote](remote.md).
+
 ## Claude Code says it is using the wrong model or refuses to start
 
 1. Check the provider and model in `hydra status`.

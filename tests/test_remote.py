@@ -1,0 +1,292 @@
+"""Tests for Hydra remote PTY sessions, discovery, pairing, and WebSocket streaming."""
+import base64
+import json
+import os
+import socket
+import struct
+import sys
+import tempfile
+import threading
+import time
+import unittest
+import urllib.error
+import urllib.request
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from hydra_cli.remote import (
+    DISCOVERY_MAGIC,
+    PtySession,
+    WebSocketReader,
+    disable_session_remote,
+    enable_session_remote,
+    format_pairing_code,
+    list_live_sessions,
+    ws_encode_frame,
+)
+
+
+def free_udp_port():
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    sock.bind(("127.0.0.1", 0))
+    port = sock.getsockname()[1]
+    sock.close()
+    return port
+
+
+def masked_frame(opcode, payload):
+    mask = b"\x12\x34\x56\x78"
+    header = bytearray([0x80 | opcode])
+    length = len(payload)
+    if length < 126:
+        header.append(0x80 | length)
+    elif length < 65536:
+        header.append(0x80 | 126)
+        header.extend(struct.pack("!H", length))
+    else:
+        header.append(0x80 | 127)
+        header.extend(struct.pack("!Q", length))
+    masked = bytes(byte ^ mask[index % 4] for index, byte in enumerate(payload))
+    return bytes(header) + mask + masked
+
+
+class RemoteTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.env = mock.patch.dict(os.environ, {"HYDRA_HOME": self.temp.name, "NO_COLOR": "1"})
+        self.env.start()
+        script = (
+            "import sys\n"
+            "print('READY', flush=True)\n"
+            "for line in sys.stdin:\n"
+            "    text = line.strip()\n"
+            "    if text == 'exit':\n"
+            "        break\n"
+            "    print('ECHO:' + text, flush=True)\n"
+        )
+        self.session = PtySession(
+            cmd=[sys.executable, "-u", "-c", script],
+            env=os.environ.copy(),
+            cwd=self.temp.name,
+            agent="claude",
+            agent_label="Claude Code",
+        )
+        self.thread = threading.Thread(target=self.session.run_local, daemon=True)
+        self.thread.start()
+        deadline = time.time() + 5
+        while time.time() < deadline:
+            if list_live_sessions():
+                break
+            time.sleep(0.05)
+        sessions = list_live_sessions()
+        self.assertEqual(len(sessions), 1, "session host did not register")
+        self.record = sessions[0]
+        self.port = free_udp_port()
+        response = enable_session_remote(
+            self.record,
+            port=0,
+            discovery_port=self.port,
+            bind="127.0.0.1",
+            pairing=True,
+        )
+        self.remote = response["remote"]
+        self.http_port = self.remote["port"]
+
+    def tearDown(self):
+        try:
+            sessions = list_live_sessions()
+            for record in sessions:
+                try:
+                    disable_session_remote(record)
+                except Exception:
+                    pass
+        finally:
+            try:
+                self.session.write_input(b"exit\n")
+            except Exception:
+                pass
+            self.thread.join(timeout=4)
+            if self.thread.is_alive():
+                try:
+                    os.kill(self.session.pid, 9)
+                except Exception:
+                    pass
+                self.thread.join(timeout=2)
+            self.env.stop()
+            self.temp.cleanup()
+
+    def get_json(self, path):
+        with urllib.request.urlopen(f"http://127.0.0.1:{self.http_port}{path}", timeout=3) as response:
+            return response.status, json.loads(response.read().decode("utf-8"))
+
+    def post_json(self, path, payload):
+        data = json.dumps(payload).encode("utf-8")
+        request = urllib.request.Request(
+            f"http://127.0.0.1:{self.http_port}{path}",
+            data=data,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(request, timeout=3) as response:
+            return response.status, json.loads(response.read().decode("utf-8"))
+
+    def test_session_registry_and_remote_info(self):
+        self.assertEqual(self.remote["session"]["id"], self.session.id)
+        self.assertEqual(self.remote["session"]["agent_label"], "Claude Code")
+        self.assertTrue(self.remote["pairing"])
+        self.assertEqual(len(self.remote["pairing_code"]), 6)
+        self.assertIn("://127.0.0.1:", self.remote["url"])
+        self.assertEqual(format_pairing_code("123456"), "123 456")
+        live = list_live_sessions()
+        self.assertEqual(len(live), 1)
+        self.assertTrue(live[0]["status"]["remote"]["enabled"])
+
+    def test_info_hides_pairing_code(self):
+        status, info = self.get_json("/api/info")
+        self.assertEqual(status, 200)
+        self.assertEqual(info["service"], "hydra-remote")
+        self.assertTrue(info["pairing"])
+        self.assertNotIn("pairing_code", json.dumps(info))
+        self.assertEqual(info["session"]["id"], self.session.id)
+        _, ping = self.get_json("/api/ping")
+        self.assertEqual(ping["session_id"], self.session.id)
+
+    def test_udp_discovery(self):
+        client = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        client.settimeout(3)
+        try:
+            client.sendto(DISCOVERY_MAGIC, ("127.0.0.1", self.port))
+            data, _ = client.recvfrom(4096)
+        finally:
+            client.close()
+        reply = json.loads(data.decode("utf-8"))
+        self.assertEqual(reply["service"], "hydra-remote")
+        self.assertEqual(reply["session"]["id"], self.session.id)
+        self.assertEqual(reply["port"], self.http_port)
+        self.assertEqual(reply["pairing"], True)
+        self.assertNotIn("pairing_code", reply)
+        self.assertTrue(reply["url"].startswith("http://127.0.0.1:"))
+
+    def test_pairing_and_auth(self):
+        with self.assertRaises(urllib.error.HTTPError) as wrong:
+            self.post_json("/api/pair", {"code": "000000", "device": "Test"})
+        self.assertEqual(wrong.exception.code, 403)
+        with self.assertRaises(urllib.error.HTTPError) as unauth:
+            self.get_json("/api/auth?token=bad")
+        self.assertEqual(unauth.exception.code, 401)
+        status, paired = self.post_json(
+            "/api/pair",
+            {"code": format_pairing_code(self.remote["pairing_code"]), "device": "Test"},
+        )
+        self.assertEqual(status, 200)
+        token = paired["token"]
+        self.assertTrue(token)
+        _, auth = self.get_json(f"/api/auth?token={token}")
+        self.assertTrue(auth["ok"])
+        with self.assertRaises(urllib.error.HTTPError) as bad_ws:
+            with urllib.request.urlopen(f"http://127.0.0.1:{self.http_port}/ws?token=bad", timeout=3):
+                pass
+        self.assertEqual(bad_ws.exception.code, 401)
+
+    def test_websocket_terminal_snapshot_input_and_resize(self):
+        _, paired = self.post_json(
+            "/api/pair",
+            {"code": self.remote["pairing_code"], "device": "Test"},
+        )
+        token = paired["token"]
+        sock = socket.create_connection(("127.0.0.1", self.http_port), timeout=4)
+        try:
+            key = base64.b64encode(b"hydra-test-key-01").decode()
+            request = (
+                f"GET /ws?token={token} HTTP/1.1\r\n"
+                f"Host: 127.0.0.1:{self.http_port}\r\n"
+                "Upgrade: websocket\r\n"
+                "Connection: Upgrade\r\n"
+                f"Sec-WebSocket-Key: {key}\r\n"
+                "Sec-WebSocket-Version: 13\r\n\r\n"
+            )
+            sock.sendall(request.encode())
+            raw = b""
+            while b"\r\n\r\n" not in raw:
+                raw += sock.recv(1)
+            self.assertIn(b"101 Switching Protocols", raw)
+            reader = WebSocketReader(sock)
+            opcode, payload = reader.recv_message()
+            self.assertEqual(opcode, 0x1)
+            hello = json.loads(payload.decode())
+            self.assertEqual(hello["type"], "hello")
+            self.assertEqual(hello["session"]["id"], self.session.id)
+
+            output = bytearray()
+            deadline = time.time() + 4
+            while b"READY" not in output and time.time() < deadline:
+                opcode, payload = reader.recv_message()
+                if opcode == 0x2:
+                    output.extend(payload)
+            self.assertIn(b"READY", output)
+
+            send_input = {"type": "input", "data": base64.b64encode(b"hello\n").decode()}
+            sock.sendall(masked_frame(0x1, json.dumps(send_input).encode()))
+            deadline = time.time() + 4
+            while b"ECHO:hello" not in output and time.time() < deadline:
+                opcode, payload = reader.recv_message()
+                if opcode == 0x2:
+                    output.extend(payload)
+            self.assertIn(b"ECHO:hello", output)
+
+            sock.sendall(masked_frame(0x1, json.dumps({"type": "resize", "cols": 101, "rows": 33}).encode()))
+            deadline = time.time() + 2
+            while time.time() < deadline and (self.session.cols, self.session.rows) != (101, 33):
+                time.sleep(0.02)
+            self.assertEqual((self.session.cols, self.session.rows), (101, 33))
+            sock.sendall(masked_frame(0x8, b""))
+        finally:
+            sock.close()
+
+    def test_remote_command_lists_sessions(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
+        from hydra_cli.cli import cmd_remote
+
+        out = StringIO()
+        with redirect_stdout(out):
+            code = cmd_remote(["--list"])
+        self.assertEqual(code, 0)
+        text = out.getvalue()
+        self.assertIn(self.session.id, text)
+        self.assertIn("remote :", text)
+        self.assertIn("Claude Code", text)
+
+    def test_remote_command_disable_by_id(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
+        from hydra_cli.cli import cmd_remote
+
+        out = StringIO()
+        with redirect_stdout(out):
+            code = cmd_remote(["--off", self.session.id])
+        self.assertEqual(code, 0)
+        self.assertIn("Remote access disabled", out.getvalue())
+        self.assertIsNone(self.session.remote)
+
+    def test_disable_remote_and_stale_record_cleanup(self):
+        disable_session_remote(self.record)
+        live = list_live_sessions()
+        self.assertEqual(len(live), 1)
+        self.assertIsNone(live[0]["status"]["remote"])
+        with self.assertRaises(urllib.error.URLError):
+            urllib.request.urlopen(f"http://127.0.0.1:{self.http_port}/api/info", timeout=1)
+        # A stale registry file with a dead PID should be cleaned up.
+        stale = Path(self.temp.name) / "sessions" / "deadbeef.json"
+        stale.write_text(json.dumps({"id": "deadbeef", "pid": 999999, "socket": "/nonexistent.sock"}))
+        live = list_live_sessions()
+        self.assertEqual([item["id"] for item in live], [self.session.id])
+        self.assertFalse(stale.exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

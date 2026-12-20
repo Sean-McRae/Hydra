@@ -27,6 +27,14 @@ All notable changes to Hydra are recorded here.
 - `hydra update [--check]` updates an installed Hydra copy from GitHub main in
   place, or pulls a git checkout, without touching config or sessions. `--check`
   reports whether an update is available.
+- `hydra remote` and Hydra Android support: interactive `hydra <agent>` launches
+  run under a local PTY host with a scrollback buffer and Unix control socket.
+  `hydra remote` selects a live session, starts a local HTTP/WebSocket server
+  and UDP discovery on port 8766, and prints a pairing code. The Android app
+  attaches to the full terminal stream, sends messages and shortcut keys, and
+  keeps the session usable locally. Remote access stops with the session.
+- `docs/remote.md` documents the remote protocol, security model, Android app,
+  and troubleshooting.
 
 ### Changed
 

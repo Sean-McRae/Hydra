@@ -115,7 +115,10 @@ agent talks to it.
 If the agent CLI is not installed yet, Hydra installs it per-user (no sudo) on
 first launch and continues automatically. Use `--no-install` to disable this.
 Run `hydra update` to get the latest Hydra (`hydra update --check` only checks).
-When an interactive session exits, Hydra prints a runnable `hydra <agent>`
+To control a live session from your phone, run `hydra remote` in a second
+terminal and open [Hydra Android](https://github.com/Sean-McRae/Hydra-Android).
+See [Hydra Remote](remote.md). When an interactive session exits, Hydra prints a
+runnable `hydra <agent>`
 resume command with the session id (or `--continue` when the CLI has no id).
 
 ```bash

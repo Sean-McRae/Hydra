@@ -17,6 +17,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from .bridge import BridgeServer
 from .catalog import get_catalog, limits_for, resolve_model
 from .install import augment_path, find_binary, install_cli, manual_install_command
+from .remote import PtySession
 from .resume import build_resume_hint
 from .config import (
     HydraError,
@@ -1104,13 +1105,30 @@ def launch_client(client: str, cfg: Dict[str, Any], opts: LaunchOptions) -> int:
         if plan.cwd:
             env["PWD"] = plan.cwd
         started_at = time.time()
-        try:
-            completed = subprocess.run(plan.cmd, env=env, cwd=plan.cwd)
-            exit_code = int(completed.returncode or 0)
-        except FileNotFoundError as exc:
-            raise HydraError(f"Command not found: {plan.cmd[0]}") from exc
-        except KeyboardInterrupt:
-            exit_code = 130
+        if sys.stdin.isatty() and sys.stdout.isatty():
+            # Local interactive launches run under a PTY so `hydra remote` can
+            # expose the live session to Hydra Android without changing how the
+            # agent behaves for the local user.
+            agent_label = CLIENTS[client]["label"] if client in CLIENTS else ("Shell" if client == "shell" else "Hydra Run")
+            session = PtySession(
+                cmd=plan.cmd,
+                env=env,
+                cwd=plan.cwd or os.getcwd(),
+                agent=client,
+                agent_label=agent_label,
+            )
+            try:
+                exit_code = session.run_local()
+            except KeyboardInterrupt:
+                exit_code = 130
+        else:
+            try:
+                completed = subprocess.run(plan.cmd, env=env, cwd=plan.cwd)
+                exit_code = int(completed.returncode or 0)
+            except FileNotFoundError as exc:
+                raise HydraError(f"Command not found: {plan.cmd[0]}") from exc
+            except KeyboardInterrupt:
+                exit_code = 130
         if not os.environ.get("HYDRA_NO_RESUME_HINT"):
             resume_command = build_resume_hint(
                 client,

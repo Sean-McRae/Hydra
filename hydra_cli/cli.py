@@ -41,6 +41,14 @@ from .config import (
 )
 from .discovery import PRESETS, add_discovered, discover, slugify
 from .health import run_doctor, run_test
+from .remote import (
+    DEFAULT_DISCOVERY_PORT,
+    DEFAULT_PORT,
+    disable_session_remote,
+    enable_session_remote,
+    format_pairing_code,
+    list_live_sessions,
+)
 from .update import update_hydra
 from .usage import read_usage, reset_usage
 
@@ -132,6 +140,19 @@ COMMAND_HELP: Dict[str, Tuple[str, str, List[str]]] = {
         "Update Hydra to the latest version from GitHub.",
         ["--check       report whether an update is available without installing it"],
     ),
+    "remote": (
+        "Usage: hydra remote [session-id] [--list] [--off] [--port PORT] [--discovery-port PORT] [--no-pairing]",
+        "Expose a live Hydra-launched session to Hydra Android on the local network.",
+        [
+            "session-id         session to enable (pick from a menu when omitted)",
+            "--list             list active Hydra sessions",
+            "--off              disable remote access for the selected session",
+            "--port PORT        HTTP/WebSocket port (default 8765; increments if busy)",
+            "--discovery-port N UDP discovery port (default 8766)",
+            "--bind ADDR        bind address (default 0.0.0.0)",
+            "--no-pairing       do not require a 6-digit pairing code",
+        ],
+    ),
     "install": (
         "Usage: hydra install [--bin-dir DIR]",
         "Link the hydra command into ~/.local/bin (or DIR).",
@@ -173,6 +194,7 @@ COMMANDS = [
     "completion",
     "install",
     "update",
+    "remote",
     "version",
     "help",
 ]
@@ -215,6 +237,7 @@ def print_help() -> None:
   hydra gateway [--port 8787]        Run the Hydra gateway (Anthropic + OpenAI + Responses + Gemini)
   hydra install [--bin-dir DIR]      Link the hydra command into ~/.local/bin
   hydra update [--check]             Update Hydra to the latest version
+  hydra remote [session-id]          Share a live session with Hydra Android
   hydra version                      Print the version
 
 Agents:
@@ -1083,6 +1106,148 @@ def cmd_update(args: Sequence[str]) -> int:
     return 0
 
 
+def _remote_session_name(record: Dict[str, Any]) -> str:
+    project = Path(str(record.get("project") or "")).name or "session"
+    return f"{record.get('agent_label') or record.get('agent')} · {project} ({record.get('id')})"
+
+
+def _print_remote_sessions(sessions: List[Dict[str, Any]]) -> None:
+    rows: List[List[str]] = []
+    for index, record in enumerate(sessions, 1):
+        status = record.get("status") or {}
+        remote = status.get("remote")
+        project = Path(str(record.get("project") or "")).name or "session"
+        if isinstance(remote, dict):
+            state = f"remote :{remote.get('port')}"
+        else:
+            state = "local"
+        rows.append(
+            [
+                str(index),
+                str(record.get("id") or ""),
+                str(record.get("agent_label") or record.get("agent") or "agent"),
+                project,
+                state,
+            ]
+        )
+    ui.table(["#", "Session", "Agent", "Project", "State"], rows)
+
+
+def _pick_remote_session(sessions: List[Dict[str, Any]], action: str) -> Optional[Dict[str, Any]]:
+    if not sessions:
+        return None
+    interactive = sys.stdin.isatty()
+    if len(sessions) == 1:
+        record = sessions[0]
+        if interactive:
+            try:
+                answer = input(f"{action} for {_remote_session_name(record)}? [Y/n] ").strip().lower()
+            except EOFError:
+                return None
+            if answer not in ("", "y", "yes"):
+                return None
+        return record
+    if not interactive:
+        ids = ", ".join(str(record.get("id")) for record in sessions)
+        raise HydraError(f"Several sessions are active. Pass a session id: hydra remote <id> ({ids})")
+    ui.heading("Active Hydra sessions")
+    _print_remote_sessions(sessions)
+    print()
+    while True:
+        try:
+            choice = input(f"Select a session [1-{len(sessions)}]: ").strip()
+        except EOFError:
+            return None
+        if not choice:
+            return None
+        if choice.isdigit():
+            index = int(choice)
+            if 1 <= index <= len(sessions):
+                return sessions[index - 1]
+        ui.warn("Enter a session number from the list.")
+
+
+def cmd_remote(args: Sequence[str]) -> int:
+    if _has_help(args):
+        print_command_help("remote")
+        return 0
+    opts, positional = parse_options(
+        args,
+        value={"--port", "--discovery-port", "--bind"},
+        boolean={"--list", "--off", "--no-pairing"},
+    )
+    if len(positional) > 1:
+        raise HydraError("Usage: hydra remote [session-id] [--list] [--off]")
+    sessions = list_live_sessions()
+    if opts.get("--list"):
+        if not sessions:
+            ui.warn("No active Hydra sessions. Start one with `hydra claude` (or another agent), then run `hydra remote` in another terminal.")
+            return 0
+        _print_remote_sessions(sessions)
+        return 0
+    if not sessions:
+        ui.warn("No active Hydra sessions found.")
+        ui.info("Start a session in one terminal: hydra claude (or codex, agy, pi, opencode, aider, goose, qwen)")
+        ui.info("Then run hydra remote in another terminal to make it available to Hydra Android.")
+        return 0
+    session_id = positional[0] if positional else None
+    if session_id:
+        matches = [record for record in sessions if str(record.get("id")).startswith(session_id)]
+        if not matches:
+            available = ", ".join(str(record.get("id")) for record in sessions)
+            raise HydraError(f"No active session matches '{session_id}'. Active: {available}.")
+        if len(matches) > 1:
+            raise HydraError(f"Session id '{session_id}' is ambiguous.")
+        record = matches[0]
+    else:
+        record = _pick_remote_session(sessions, "Disable remote" if opts.get("--off") else "Enable remote")
+        if record is None:
+            return 0
+    if opts.get("--off"):
+        disable_session_remote(record)
+        ui.ok(f"Remote access disabled for {_remote_session_name(record)}")
+        return 0
+    for other in sessions:
+        if other.get("id") == record.get("id"):
+            continue
+        if isinstance((other.get("status") or {}).get("remote"), dict):
+            raise HydraError(
+                f"Another session is already remote: {_remote_session_name(other)}. "
+                f"Disable it first with `hydra remote --off {other.get('id')}`."
+            )
+    try:
+        port = int(opts.get("--port", DEFAULT_PORT))
+        discovery_port = int(opts.get("--discovery-port", DEFAULT_DISCOVERY_PORT))
+    except (TypeError, ValueError) as exc:
+        raise HydraError("--port and --discovery-port must be numbers.") from exc
+    if not (1 <= port <= 65535) or not (1 <= discovery_port <= 65535):
+        raise HydraError("Ports must be between 1 and 65535.")
+    was_remote = isinstance((record.get("status") or {}).get("remote"), dict)
+    response = enable_session_remote(
+        record,
+        port=port,
+        discovery_port=discovery_port,
+        bind=str(opts.get("--bind") or "0.0.0.0"),
+        pairing=not bool(opts.get("--no-pairing")),
+    )
+    remote = response.get("remote") or {}
+    print()
+    if was_remote:
+        ui.info("Remote access is already enabled")
+    else:
+        ui.ok("Remote access enabled")
+    print(f"    Session       {_remote_session_name(record)}")
+    print(f"    Address       {remote.get('url')}")
+    if remote.get("pairing"):
+        print(f"    Pairing code  {format_pairing_code(remote.get('pairing_code'))}")
+    else:
+        ui.info("Pairing is off for this session (--no-pairing).")
+    print(f"    Discovery     UDP {remote.get('discovery_port')} — Hydra Android finds it with Local Network")
+    print(f"    Stop remote   hydra remote --off {record.get('id')}")
+    print()
+    return 0
+
+
 def cmd_gateway(args: Sequence[str]) -> int:
     opts, positional = parse_options(args, value={"--provider", "--model", "--host", "--port", "--timeout"})
     if positional:
@@ -1325,6 +1490,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             return cmd_install(rest)
         if first == "update":
             return cmd_update(rest)
+        if first == "remote":
+            return cmd_remote(rest)
         raise HydraError(f"Unknown command: {first}. Run `hydra --help` to see all commands.")
     except HydraError as exc:
         print(f"error: {exc}", file=sys.stderr)
