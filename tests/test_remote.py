@@ -251,6 +251,86 @@ class RemoteTests(unittest.TestCase):
         finally:
             sock.close()
 
+    def test_websocket_transcript_snapshot_live_and_input(self):
+        _, paired = self.post_json(
+            "/api/pair",
+            {"code": self.remote["pairing_code"], "device": "Test"},
+        )
+        token = paired["token"]
+        sock = socket.create_connection(("127.0.0.1", self.http_port), timeout=4)
+        try:
+            key = base64.b64encode(b"hydra-test-key-02").decode()
+            request = (
+                f"GET /ws?token={token}&terminal=0 HTTP/1.1\r\n"
+                f"Host: 127.0.0.1:{self.http_port}\r\n"
+                "Upgrade: websocket\r\n"
+                "Connection: Upgrade\r\n"
+                f"Sec-WebSocket-Key: {key}\r\n"
+                "Sec-WebSocket-Version: 13\r\n\r\n"
+            )
+            sock.sendall(request.encode())
+            raw = b""
+            while b"\r\n\r\n" not in raw:
+                raw += sock.recv(1)
+            self.assertIn(b"101 Switching Protocols", raw)
+            reader = WebSocketReader(sock)
+
+            opcode, payload = reader.recv_message()
+            self.assertEqual(opcode, 0x1)
+            hello = json.loads(payload.decode())
+            self.assertEqual(hello["type"], "hello")
+            self.assertIn("transcript", hello["capabilities"])
+            self.assertFalse(hello["terminal"])
+
+            opcode, payload = reader.recv_message()
+            self.assertEqual(opcode, 0x1)
+            snapshot = json.loads(payload.decode())
+            self.assertEqual(snapshot["type"], "transcript")
+            self.assertEqual(snapshot["entries"], [])
+            self.assertEqual(snapshot["revision"], 0)
+
+            # Input works on the transcript socket too, because the phone sends
+            # prompts through it while the terminal view owns the display socket.
+            queue, _ = self.session.subscribe()
+            send_input = {"type": "input", "data": base64.b64encode(b"from transcript\n").decode()}
+            sock.sendall(masked_frame(0x1, json.dumps(send_input).encode()))
+            output = bytearray()
+            deadline = time.time() + 4
+            while b"ECHO:from transcript" not in output and time.time() < deadline:
+                try:
+                    output.extend(queue.get(timeout=0.2))
+                except Exception:
+                    pass
+            self.assertIn(b"ECHO:from transcript", output)
+
+            capture = self.session.transcript.accept_request(
+                "anthropic",
+                {"system": "S", "messages": [{"role": "user", "content": "hello transcript"}]},
+            )
+            capture.feed(b'data: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}\n\n')
+            capture.feed(b'data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Live reply"}}\n\n')
+            capture.finish()
+
+            seen_types = []
+            final = None
+            deadline = time.time() + 4
+            while final is None and time.time() < deadline:
+                opcode, payload = reader.recv_message()
+                self.assertEqual(opcode, 0x1)
+                message = json.loads(payload.decode())
+                seen_types.append(message.get("type"))
+                if message.get("type") == "transcript" and message.get("entries") and not message.get("working"):
+                    final = message
+            self.assertIsNotNone(final, "no final transcript received")
+            self.assertIn("transcript", seen_types)
+            self.assertEqual([e["role"] for e in final["entries"]], ["user", "assistant"])
+            self.assertEqual(final["entries"][1]["blocks"][0]["text"], "Live reply")
+            self.assertFalse(final["working"])
+            self.assertIsNone(final["live"])
+            sock.sendall(masked_frame(0x8, b""))
+        finally:
+            sock.close()
+
     def test_remote_command_lists_sessions(self):
         from contextlib import redirect_stdout
         from io import StringIO

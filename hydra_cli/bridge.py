@@ -47,6 +47,7 @@ from .config import (
     resolve_key,
 )
 from . import web_search as websearch
+from .transcript import CaptureWriter, TranscriptRecorder
 from .usage import UsageTracker
 from .gemini import (
     OpenAISSEToGeminiSink,
@@ -996,10 +997,12 @@ class BridgeServer:
         timeout: float = 900.0,
         quiet: bool = True,
         catalog: Optional[List[Dict[str, Any]]] = None,
+        transcript: Optional[TranscriptRecorder] = None,
     ) -> None:
         self.provider = copy.deepcopy(provider)
         self.timeout = timeout
         self.quiet = quiet
+        self.transcript = transcript
         if catalog is None:
             catalog = get_catalog(self.provider, timeout=2.0)
         self.catalog = copy.deepcopy(catalog)
@@ -1446,30 +1449,57 @@ def _make_handler(bridge: BridgeServer) -> type:
                         if method in ("generateContent", "streamGenerateContent", "countTokens"):
                             gemini = (urllib.parse.unquote(model_part), method)
                     break
+            protocol: Optional[str] = None
             if gemini is not None:
-                gemini_model, method = gemini
-                if method == "countTokens":
-                    converted = gemini_to_openai_request(body)
-                    tokens = _estimate_openai_tokens(converted.get("messages") or [], converted.get("tools"))
-                    self._send_json(200, {"totalTokens": tokens})
+                if gemini[1] != "countTokens":
+                    protocol = "gemini"
+            elif path in ("/v1/messages", "/messages"):
+                protocol = "anthropic"
+            elif path in ("/v1/chat/completions", "/chat/completions"):
+                protocol = "openai"
+            elif path in ("/v1/responses", "/responses"):
+                protocol = "responses"
+            capture = None
+            original_wfile = self.wfile
+            if protocol is not None and bridge.transcript is not None:
+                try:
+                    capture = bridge.transcript.accept_request(protocol, body)
+                    self.wfile = CaptureWriter(original_wfile, capture)
+                except Exception:
+                    capture = None
+                    self.wfile = original_wfile
+            try:
+                if gemini is not None:
+                    gemini_model, method = gemini
+                    if method == "countTokens":
+                        converted = gemini_to_openai_request(body)
+                        tokens = _estimate_openai_tokens(converted.get("messages") or [], converted.get("tools"))
+                        self._send_json(200, {"totalTokens": tokens})
+                        return
+                    stream_mode = method == "streamGenerateContent" or "alt=sse" in query
+                    self._handle_gemini(body, gemini_model, stream_mode)
                     return
-                stream_mode = method == "streamGenerateContent" or "alt=sse" in query
-                self._handle_gemini(body, gemini_model, stream_mode)
-                return
 
-            if path == "/v1/messages/count_tokens":
-                self._send_json(200, {"input_tokens": estimate_tokens(body)})
-                return
-            if path in ("/v1/messages", "/messages"):
-                self._handle_anthropic(body)
-                return
-            if path in ("/v1/chat/completions", "/chat/completions"):
-                self._handle_chat(body)
-                return
-            if path in ("/v1/responses", "/responses"):
-                self._handle_responses(body)
-                return
-            self._send_error(404, f"Unknown path: {path}", "not_found_error")
+                if path == "/v1/messages/count_tokens":
+                    self._send_json(200, {"input_tokens": estimate_tokens(body)})
+                    return
+                if path in ("/v1/messages", "/messages"):
+                    self._handle_anthropic(body)
+                    return
+                if path in ("/v1/chat/completions", "/chat/completions"):
+                    self._handle_chat(body)
+                    return
+                if path in ("/v1/responses", "/responses"):
+                    self._handle_responses(body)
+                    return
+                self._send_error(404, f"Unknown path: {path}", "not_found_error")
+            finally:
+                if capture is not None:
+                    try:
+                        capture.finish()
+                    except Exception:
+                        pass
+                    self.wfile = original_wfile
 
         # ---- shared upstream request ----------------------------------------
         def _post_upstream(self, url: str, body: Dict[str, Any], protocol: str, stream: bool, extra_headers: Optional[Dict[str, str]] = None):

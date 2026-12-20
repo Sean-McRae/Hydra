@@ -39,6 +39,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 from .config import HydraError, config_dir
+from .transcript import TranscriptRecorder
 
 DISCOVERY_MAGIC = b"HYDRA_DISCOVER_V1"
 DEFAULT_PORT = 8765
@@ -826,17 +827,44 @@ def ws_send(sock: socket.socket, lock: threading.Lock, opcode: int, payload: byt
         sock.sendall(ws_encode_frame(opcode, payload))
 
 
+TERMINAL_SNAPSHOT_CHUNK = 262_144
+
+
 class _WebSocketClient:
-    def __init__(self, server: "RemoteServer", sock: socket.socket):
+    def __init__(self, server: "RemoteServer", sock: socket.socket, terminal: bool = True):
         self.server = server
         self.sock = sock
         self.session = server.session
+        self.terminal = bool(terminal)
         self.send_lock = threading.Lock()
         self.stop_event = threading.Event()
-        self.queue, snapshot = self.session.subscribe()
-        self.snapshot = snapshot
-        self.sender: Optional[threading.Thread] = None
         self.closed = False
+        if self.terminal:
+            self.queue, snapshot = self.session.subscribe(on_overflow=self._terminal_overflow)
+            self.snapshot = snapshot
+        else:
+            self.queue = None
+            self.snapshot = b""
+        self.transcript_queue: "queue.Queue[Dict[str, Any]]" = queue.Queue(maxsize=128)
+        self._transcript_listener = self._enqueue_transcript
+        self.session.transcript.add_listener(self._transcript_listener)
+        # Register first, then snapshot, so no transcript update is missed.
+        self._transcript_snapshot = self.session.transcript.snapshot()
+        self.sender: Optional[threading.Thread] = None
+        self.transcript_sender: Optional[threading.Thread] = None
+
+    def _terminal_overflow(self) -> None:
+        self.close()
+
+    def _enqueue_transcript(self, message: Dict[str, Any]) -> None:
+        if self.stop_event.is_set() or self.closed:
+            return
+        try:
+            self.transcript_queue.put_nowait(message)
+        except queue.Full:
+            # A client that cannot keep up is better reconnected than silently
+            # left with stale transcript state.
+            self.close()
 
     def send_json(self, data: Dict[str, Any]) -> None:
         ws_send(self.sock, self.send_lock, 0x1, json.dumps(data).encode("utf-8"))
@@ -845,9 +873,15 @@ class _WebSocketClient:
         if data:
             ws_send(self.sock, self.send_lock, 0x2, data)
 
+    def send_binary_chunks(self, data: bytes) -> None:
+        for offset in range(0, len(data), TERMINAL_SNAPSHOT_CHUNK):
+            self.send_binary(data[offset : offset + TERMINAL_SNAPSHOT_CHUNK])
+
     def _sender_loop(self) -> None:
         try:
             while not self.stop_event.is_set():
+                if self.queue is None:
+                    return
                 try:
                     chunk = self.queue.get(timeout=0.25)
                 except queue.Empty:
@@ -869,6 +903,19 @@ class _WebSocketClient:
         finally:
             self.close()
 
+    def _transcript_sender_loop(self) -> None:
+        try:
+            while not self.stop_event.is_set():
+                try:
+                    message = self.transcript_queue.get(timeout=0.25)
+                except queue.Empty:
+                    continue
+                self.send_json(message)
+        except OSError:
+            pass
+        finally:
+            self.close()
+
     def run(self) -> None:
         reader = WebSocketReader(self.sock)
         try:
@@ -879,11 +926,22 @@ class _WebSocketClient:
                     "session": self.session.public_info(),
                     "cols": self.session.cols,
                     "rows": self.session.rows,
+                    "capabilities": ["terminal", "transcript"],
+                    "transcript_version": 1,
+                    "terminal": self.terminal,
                 }
             )
-            self.send_binary(self.snapshot)
-            self.sender = threading.Thread(target=self._sender_loop, name="hydra-remote-sender", daemon=True)
-            self.sender.start()
+            self.send_json({"type": "transcript", **self._transcript_snapshot})
+            if self.terminal:
+                self.send_binary_chunks(self.snapshot)
+                self.sender = threading.Thread(target=self._sender_loop, name="hydra-remote-sender", daemon=True)
+                self.sender.start()
+            self.transcript_sender = threading.Thread(
+                target=self._transcript_sender_loop,
+                name="hydra-remote-transcript-sender",
+                daemon=True,
+            )
+            self.transcript_sender.start()
             while not self.stop_event.is_set():
                 opcode, payload = reader.recv_message()
                 if opcode == 0x8:
@@ -930,6 +988,10 @@ class _WebSocketClient:
         self.closed = True
         self.stop_event.set()
         try:
+            self.session.transcript.remove_listener(self._transcript_listener)
+        except Exception:
+            pass
+        try:
             self.sock.shutdown(socket.SHUT_RDWR)
         except OSError:
             pass
@@ -938,7 +1000,8 @@ class _WebSocketClient:
         except OSError:
             pass
         self.server.unregister_client(self)
-        self.session.unsubscribe(self.queue)
+        if self.queue is not None:
+            self.session.unsubscribe(self.queue)
 
 
 class _HydraHTTPServer(ThreadingHTTPServer):
@@ -989,6 +1052,8 @@ class _RemoteHandler(BaseHTTPRequestHandler):
                     "session": remote.session.public_info(),
                     "pairing": remote.pairing,
                     "transport": "websocket-terminal-v1",
+                    "capabilities": ["terminal", "transcript"],
+                    "transcript_version": 1,
                 },
             )
             return
@@ -998,6 +1063,18 @@ class _RemoteHandler(BaseHTTPRequestHandler):
                 self._send_json(200, {"ok": True})
             else:
                 self._send_json(401, {"ok": False, "error": "Invalid or expired token."})
+            return
+        if path == "/api/transcript":
+            query = urllib.parse.parse_qs(parsed.query)
+            token = query.get("token", [""])[0]
+            if not token:
+                auth = self.headers.get("Authorization") or ""
+                if auth.lower().startswith("bearer "):
+                    token = auth[7:].strip()
+            if not remote.token_valid(token):
+                self._send_json(401, {"error": "Invalid or expired token."})
+                return
+            self._send_json(200, remote.session.transcript.snapshot())
             return
         if path == "/ws":
             self._websocket(remote, parsed)
@@ -1064,8 +1141,11 @@ class _RemoteHandler(BaseHTTPRequestHandler):
             self.connection.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
         except OSError:
             return
+        query = urllib.parse.parse_qs(parsed.query)
+        terminal_param = (query.get("terminal") or ["1"])[0].strip().lower()
+        terminal = terminal_param not in ("0", "false", "off", "no")
         self.close_connection = True
-        client = _WebSocketClient(remote, self.connection)
+        client = _WebSocketClient(remote, self.connection, terminal=terminal)
         remote.register_client(client)
         client.run()
 
@@ -1174,6 +1254,8 @@ class RemoteServer:
             "port": self.port,
             "discovery_port": self.discovery_port,
             "pairing": self.pairing,
+            "capabilities": ["terminal", "transcript"],
+            "transcript_version": 1,
         }
 
     def stop(self) -> None:
@@ -1361,12 +1443,14 @@ class PtySession:
         agent: str,
         agent_label: str,
         session_id: Optional[str] = None,
+        transcript: Optional[TranscriptRecorder] = None,
     ):
         self.cmd = list(cmd)
         self.env = dict(env)
         self.cwd = str(Path(cwd).expanduser().resolve()) if cwd else os.getcwd()
         self.agent = agent
         self.agent_label = agent_label
+        self.transcript = transcript if transcript is not None else TranscriptRecorder()
         self.id = session_id or secrets.token_hex(4)
         self.socket_path = str(_socket_path(self.id))
         self.started_at = time.time()
@@ -1380,6 +1464,7 @@ class PtySession:
         self._io_lock = threading.Lock()
         self._buffer = bytearray()
         self._subscribers: Set[queue.Queue] = set()
+        self._subscriber_closers: Dict[queue.Queue, Any] = {}
         self._control: Optional[_ControlServer] = None
         self.remote: Optional[RemoteServer] = None
         self._closed = False
@@ -1433,29 +1518,41 @@ class PtySession:
     def publish(self, data: bytes) -> None:
         if not data:
             return
+        overflow: List[queue.Queue] = []
         with self._lock:
             self._buffer.extend(data)
             if len(self._buffer) > MAX_BUFFER_BYTES:
                 del self._buffer[: len(self._buffer) - MAX_BUFFER_BYTES]
-            full: List[Any] = []
             for subscriber in list(self._subscribers):
                 try:
                     subscriber.put_nowait(data)
                 except queue.Full:
-                    full.append(subscriber)
-            for subscriber in full:
+                    overflow.append(subscriber)
+            closers = []
+            for subscriber in overflow:
                 self._subscribers.discard(subscriber)
+                closer = self._subscriber_closers.pop(subscriber, None)
+                if closer is not None:
+                    closers.append(closer)
+        for closer in closers:
+            try:
+                closer()
+            except Exception:
+                pass
 
-    def subscribe(self) -> Tuple["queue.Queue[bytes]", bytes]:
-        subscriber: "queue.Queue[bytes]" = queue.Queue(maxsize=256)
+    def subscribe(self, on_overflow: Optional[Any] = None) -> Tuple["queue.Queue[bytes]", bytes]:
+        subscriber: "queue.Queue[bytes]" = queue.Queue(maxsize=2048)
         with self._lock:
             snapshot = bytes(self._buffer)
             self._subscribers.add(subscriber)
+            if on_overflow is not None:
+                self._subscriber_closers[subscriber] = on_overflow
         return subscriber, snapshot
 
     def unsubscribe(self, subscriber: "queue.Queue[bytes]") -> None:
         with self._lock:
             self._subscribers.discard(subscriber)
+            self._subscriber_closers.pop(subscriber, None)
 
     def write_input(self, data: bytes) -> None:
         if not data or self.master_fd is None:

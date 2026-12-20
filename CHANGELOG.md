@@ -35,6 +35,16 @@ All notable changes to Hydra are recorded here.
   keeps the session usable locally. Remote access stops with the session.
 - `docs/remote.md` documents the remote protocol, security model, Android app,
   and troubleshooting.
+- Universal live session transcript for Hydra Remote: the gateway records
+  conversations from every supported protocol (Anthropic, OpenAI Chat, OpenAI
+  Responses, Gemini) into one transcript of messages, thinking, tool calls,
+  tool results, and changed files. Remote WebSocket clients can request it with
+  `terminal=0`, and Hydra Android 0.2.0 uses it for its native Chat tab.
+- Hydra Android 0.2.0 adds a native remote-session Chat tab with streaming
+  transcript updates, plus Direct Chat: standalone chat against any
+  OpenAI-compatible endpoint with saved chats, long-term memory, streaming
+  replies, and web search with sources.
+
 
 ### Changed
 

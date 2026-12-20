@@ -115,7 +115,7 @@ Pick the live session. Then open Hydra Android, tap **Local Network**, and enter
 the pairing code once. The app finds the session automatically on the same
 Wi-Fi and remembers this device for later sessions on that computer. Download
 the APK from
-[Hydra Android 0.1.2](https://github.com/Sean-McRae/Hydra/releases/tag/android-v0.1.2),
+[Hydra Android 0.2.0](https://github.com/Sean-McRae/Hydra/releases/tag/android-v0.2.0),
 read the [Hydra Android guide](docs/android.html), or read
 [Hydra Remote](docs/remote.md). On WSL2, run `hydra remote --wsl-mirrored`
 (approve the one Windows firewall prompt), restart WSL if it asks, then run

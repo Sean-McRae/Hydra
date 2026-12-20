@@ -6,7 +6,7 @@ to the terminal itself, so the full CLI works remotely: the conversation
 history, prompts, slash commands, menus, and full-screen interfaces.
 
 The APK is available from the
-[Hydra Android 0.1.2 release](https://github.com/Sean-McRae/Hydra/releases/tag/android-v0.1.2).
+[Hydra Android 0.2.0 release](https://github.com/Sean-McRae/Hydra/releases/tag/android-v0.2.0).
 
 ## Quick start
 
@@ -33,8 +33,20 @@ The APK is available from the
    prompt or slash command. Use the key row for Esc, Tab, Ctrl+C, Enter, and the
    arrow keys.
 
-Cloud mode is not available yet. The Cloud card is shown in the app but
-disabled.
+### Chat view and Direct Chat (Hydra Android 0.2.0)
+
+The app opens a live remote session in a **Chat** tab by default when the host
+provides a transcript (the transcript feature is included in Hydra main). The Chat tab shows user messages,
+agent replies, thinking, tool calls with input and output, file changes, and
+streaming live updates. Switch to **Terminal** at any time for the real terminal
+stream. Older Hydra hosts show an "update Hydra" notice in the Chat tab and the
+terminal keeps working.
+
+The home screen also has **Direct Chat**, which works with no remote session.
+It connects straight to any OpenAI-compatible endpoint (for example the Hydra
+gateway at `http://<computer>:8731/v1`, model `crucible`) with saved chats,
+long-term memory, streaming replies, and optional DuckDuckGo web search with
+tappable sources. Settings, chats, memory, and any API key stay on the phone.
 
 ## How it works
 
@@ -104,9 +116,9 @@ started before this feature existed, or non-interactive runs such as
 ## Android app
 
 The app supports Android 8.0+ (API 26). Download the APK from the
-[Hydra Android 0.1.2 release](https://github.com/Sean-McRae/Hydra/releases/tag/android-v0.1.2)
+[Hydra Android 0.2.0 release](https://github.com/Sean-McRae/Hydra/releases/tag/android-v0.2.0)
 or directly from
-[hydra-android.apk](https://github.com/Sean-McRae/Hydra/releases/download/android-v0.1.2/hydra-android.apk).
+[hydra-android.apk](https://github.com/Sean-McRae/Hydra/releases/download/android-v0.2.0/hydra-android.apk).
 
 - **Local Network** scans UDP discovery on port `8766` across every Wi-Fi
   broadcast address. No IP address is needed.

@@ -18,6 +18,7 @@ from .bridge import BridgeServer
 from .catalog import get_catalog, limits_for, resolve_model
 from .install import augment_path, find_binary, install_cli, manual_install_command
 from .remote import PtySession
+from .transcript import TranscriptRecorder
 from .resume import build_resume_hint
 from .config import (
     HydraError,
@@ -1019,6 +1020,7 @@ def launch_client(client: str, cfg: Dict[str, Any], opts: LaunchOptions) -> int:
             print(f"  ✓ {label} installed: {installed_binary}", file=sys.stderr, flush=True)
 
     bridge: Optional[BridgeServer] = None
+    transcript: Optional[TranscriptRecorder] = None
     upstream_protocol = protocol_of(p)
     has_upstream_openai = has_openai(p)
     has_upstream_anthropic = has_anthropic(p)
@@ -1030,10 +1032,12 @@ def launch_client(client: str, cfg: Dict[str, Any], opts: LaunchOptions) -> int:
     gateway_url = "http://127.0.0.1:8787"
     try:
         if not opts.dry_run:
+            transcript = TranscriptRecorder()
             bridge = BridgeServer(
                 p,
                 timeout=float(cfg.get("settings", {}).get("request_timeout_s", 30)) * 30,
                 catalog=catalog,
+                transcript=transcript,
             ).start()
             gateway_url = bridge.url
 
@@ -1116,6 +1120,7 @@ def launch_client(client: str, cfg: Dict[str, Any], opts: LaunchOptions) -> int:
                 cwd=plan.cwd or os.getcwd(),
                 agent=client,
                 agent_label=agent_label,
+                transcript=transcript,
             )
             try:
                 exit_code = session.run_local()
