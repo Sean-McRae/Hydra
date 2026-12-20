@@ -44,6 +44,12 @@ All notable changes to Hydra are recorded here.
   transcript updates, plus Direct Chat: standalone chat against any
   OpenAI-compatible endpoint with saved chats, long-term memory, streaming
   replies, and web search with sources.
+- Hydra Android 0.3.0 overhauls the app into a chat-first experience: the app
+  opens straight into chat and finds a local model server on Wi-Fi by itself
+  (Hydra gateway, Hydra proxy, llama.cpp, Ollama, Crucible, LM Studio, and
+  local OpenAI servers), picks a model, and saves it. A history drawer, model
+  picker, simpler settings, and a dedicated Remote tab replace the old home
+  screen.
 
 
 ### Changed
