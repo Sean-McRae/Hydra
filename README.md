@@ -63,9 +63,8 @@ JSON config.
 - **Zero runtime dependencies.** Python 3.9+ standard library only. No pip
   packages, no daemon, no telemetry, no sudo.
 - **Remote from your phone.** `hydra remote` shares a live agent session with
-  [Hydra Android](https://github.com/Sean-McRae/Hydra-Android) over your local
-  network. See every line, send prompts, and use slash commands from the full
-  terminal. See [Hydra Remote](docs/remote.md).
+  Hydra Android over your local network. See every line, send prompts, and use
+  slash commands from the full terminal. See [Hydra Remote](docs/remote.md).
 - **Ready to verify.** `hydra doctor` checks Python, config, provider
   reachability, the selected model, and which agent CLIs are installed.
   `hydra test --tools` proves chat and tool calling before you open an agent.
@@ -114,9 +113,9 @@ hydra remote
 
 Pick the live session. Then open Hydra Android, tap **Local Network**, and enter
 the pairing code shown in the terminal. The app finds the session automatically
-on the same Wi-Fi. Download the APK and read the full guide at
-[Hydra Remote](docs/remote.md) and
-[Hydra Android](https://github.com/Sean-McRae/Hydra-Android).
+on the same Wi-Fi. Download the APK from
+[Hydra Android 0.1.0](https://github.com/Sean-McRae/Hydra/releases/tag/android-v0.1.0)
+and read the full guide at [Hydra Remote](docs/remote.md).
 
 If `~/.local/bin` is not on your `PATH`:
 

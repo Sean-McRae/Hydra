@@ -5,8 +5,8 @@ same Wi-Fi network. It works with every agent Hydra can launch, and it attaches
 to the terminal itself, so the full CLI works remotely: the conversation
 history, prompts, slash commands, menus, and full-screen interfaces.
 
-The Android app lives in the public
-[Hydra Android](https://github.com/Sean-McRae/Hydra-Android) repository.
+The APK is available from the
+[Hydra Android 0.1.0 release](https://github.com/Sean-McRae/Hydra/releases/tag/android-v0.1.0).
 
 ## Quick start
 
@@ -95,7 +95,9 @@ started before this feature existed, or non-interactive runs such as
 ## Android app
 
 The app supports Android 8.0+ (API 26). Download the APK from the
-[Hydra Android releases](https://github.com/Sean-McRae/Hydra-Android/releases).
+[Hydra Android 0.1.0 release](https://github.com/Sean-McRae/Hydra/releases/tag/android-v0.1.0)
+or directly from
+[hydra-android.apk](https://github.com/Sean-McRae/Hydra/releases/download/android-v0.1.0/hydra-android.apk).
 
 - **Local Network** scans UDP discovery on port `8766` across every Wi-Fi
   broadcast address. No IP address is needed.
