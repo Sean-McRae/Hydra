@@ -117,7 +117,7 @@ first launch and continues automatically. Use `--no-install` to disable this.
 Run `hydra update` to get the latest Hydra (`hydra update --check` only checks).
 To control a live session from your phone, run `hydra remote` in a second
 terminal and open Hydra Android. Download the APK from the
-[Hydra Android 0.3.0 release](https://github.com/Sean-McRae/Hydra/releases/tag/android-v0.3.0).
+[Hydra Android 0.3.1 release](https://github.com/Sean-McRae/Hydra/releases/tag/android-v0.3.1).
 See [Hydra Remote](remote.md) (including
 [WSL networking](remote.md#wsl-windows-subsystem-for-linux)). When an interactive session exits, Hydra prints a
 runnable `hydra <agent>`

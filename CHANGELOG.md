@@ -50,6 +50,9 @@ All notable changes to Hydra are recorded here.
   local OpenAI servers), picks a model, and saves it. A history drawer, model
   picker, simpler settings, and a dedicated Remote tab replace the old home
   screen.
+- Hydra Android 0.3.1 keeps long chats usable: token-aware context budgets,
+  automatic and manual compaction with an expandable summary card, restored
+  active chats and interrupted-reply drafts, and retry for failed replies.
 
 
 ### Changed
